@@ -1,9 +1,9 @@
 # Release checklist
 
 ## Public preview
-The safest public demo is the screenshot tour in docs/media. It contains a video and a standalone web page. It does not connect to the API, open the database or issue passes. The QR shown in the video was consumed in a disposable environment.
+The [public demo](https://siddhi-arch.github.io/CampusGrid/) uses the existing React components with a browser-local data adapter. It never connects to the application API, database or SMTP service. Demo passes and permissions are simulations. Users sharing a browser profile can see one another's example data. Use synthetic information only. The screenshot tour lives under /tour/.
 
-On a GitHub repository with Pages enabled for GitHub Actions, run the manual **Publish screenshot tour** workflow on main. It uploads only docs/media. Confirm the resulting Pages URL from a signed-out browser. Do not advertise it as the live booking application.
+To update Pages, run the manual **Publish interactive demo and tour** workflow on main. It builds demo-dist and includes docs/media under tour/. Verify the published URL using node tests/demo.mjs https://siddhi-arch.github.io/CampusGrid/. Do not advertise it as a shared booking service.
 
 ## Source and credentials
 Before publishing, check the owner, visibility, attribution and ISC license. Push the existing main branch with its history only to the approved destination. Do not upload .local, .env, test mail, database dumps or node_modules. The repository's CI workflow tests PostgreSQL, Redis, the browser flow and container startup. Review the actual run before adding a passing badge.

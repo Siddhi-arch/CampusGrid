@@ -67,3 +67,9 @@ Added backup and restore-check scripts for the Compose host. Created a Windows p
 ## 11 · Public source and hosted CI
 
 Published the full main history to the authorized public Siddhi-arch/CampusGrid repository. Checked that the public tree excludes local data, secrets and dependencies. Commit 3981bf7 passed [GitHub Actions verification](https://github.com/Siddhi-arch/CampusGrid/actions/runs/52070899921) including the Redis-backed HTTP and load tests, Ubuntu Chromium, Docker build and Compose smoke test with PostgreSQL backup and scratch database restore. Confirmed that the production job did not run. Public app hosting, SMTP delivery and Pages activation remain deferred by request.
+
+## 12 · GitHub Pages
+
+After abb2f38, enabled Pages with the Actions build type and published the guided tour. For the requested free browser-only deployment, added a separate Vite demo mode. src/DemoHome.tsx selects synthetic profiles and src/demo.ts simulates bookings, review, waiting-list promotion, attendance and audit history. The UI shares data across tabs via browser storage and uses Web Locks where available. No shared authentication, SMTP, Redis or database is connected to this build.
+
+Updated the Pages workflow to publish demo-dist with the tour under /tour/. The standard application build retains the Express API. tests/demo.mjs passed locally under the repository URL prefix with three profiles, approval, audit history, a QR pass, a narrow viewport and zero API requests.

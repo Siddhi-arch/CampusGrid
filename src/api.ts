@@ -58,6 +58,8 @@ export function local(d: Date) {
     .slice(0, 10);
 }
 export async function api(path: string, body?: unknown) {
+  if (import.meta.env.MODE === "demo")
+    return (await import("./demo")).demoApi(path, body);
   const login = path === "login" || path === "register";
   const headers = {
     "Content-Type": "application/json",

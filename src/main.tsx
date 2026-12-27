@@ -222,4 +222,13 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+if (import.meta.env.MODE === "demo") {
+  import("./DemoHome").then(({ default: DemoHome }) =>
+    root.render(
+      <DemoHome>
+        <Campus />
+      </DemoHome>,
+    ),
+  );
+} else root.render(<App />);

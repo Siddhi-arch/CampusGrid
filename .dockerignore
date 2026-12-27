@@ -2,6 +2,7 @@
 .env
 .local
 dist
+demo-dist
 node_modules
 test-results
 .env.*

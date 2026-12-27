@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "CampusGrid shared resource booking platform",
   "scripts": {
+    "demo:build": "tsc && vite build --mode demo --base ./ --outDir demo-dist",
     "test": "tsx --test tests/*.test.ts",
     "build": "tsc && vite build",
     "start": "tsx server/main.ts",

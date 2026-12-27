@@ -1,5 +1,9 @@
 # CampusGrid
 
+**[Launch the interactive demo](https://siddhi-arch.github.io/CampusGrid/)** · [Take the guided tour](https://siddhi-arch.github.io/CampusGrid/tour/)
+
+Select Student, Faculty or Administrator without a password. Open each role in a separate tab in the same browser profile to try a Networks Lab request and approval. This public build uses synthetic records stored in your browser. Reset demo restores the examples. Real accounts, shared PostgreSQL transactions, Redis and mail run only in the full application.
+
 [![Build and integration tests](https://github.com/Siddhi-arch/CampusGrid/actions/workflows/ci.yml/badge.svg)](https://github.com/Siddhi-arch/CampusGrid/actions/workflows/ci.yml) ![Node 24](https://img.shields.io/badge/Node.js-24-317947) ![React](https://img.shields.io/badge/React-19-145077) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-1d58a0) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-GiST-30577e) ![License](https://img.shields.io/badge/license-ISC-216653)
 
 CampusGrid helps students book shared labs, rooms and equipment. Faculty can approve requests and verify attendance, and administrators can track who reserved a resource and who actually checked in.

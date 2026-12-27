@@ -1,4 +1,4 @@
-name: Publish screenshot tour
+name: Publish interactive demo and tour
 on: workflow_dispatch
 permissions:
   contents: read
@@ -14,8 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run demo:build
+      - run: cp -r docs/media demo-dist/tour
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/media
+          path: demo-dist
       - id: publish
         uses: actions/deploy-pages@v4

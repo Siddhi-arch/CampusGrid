@@ -42,6 +42,7 @@ export function Brand() {
   );
 }
 export function Dashboard({ user }: { user: User }) {
+  const demo = import.meta.env.MODE === "demo";
   const [accounts, switcher] = state(false);
   const admin = user.role === "admin",
     staff = user.role !== "student";
@@ -65,6 +66,16 @@ export function Dashboard({ user }: { user: User }) {
   const reload = () => refresh((n) => n + 1);
   const error = (e: unknown) => say(String(e));
   effect(() => {
+    if (demo) {
+      window.addEventListener("storage", reload);
+      window.addEventListener("demochange", reload);
+      const poll = setInterval(reload, 30000);
+      return () => {
+        window.removeEventListener("storage", reload);
+        window.removeEventListener("demochange", reload);
+        clearInterval(poll);
+      };
+    }
     let closed = false,
       ws: WebSocket,
       timer: number;
@@ -185,23 +196,29 @@ export function Dashboard({ user }: { user: User }) {
         <button
           className="logout"
           onClick={() =>
-            api("logout", {})
-              .then(() => window.dispatchEvent(new Event("signedout")))
-              .catch(error)
+            demo
+              ? location.assign("./")
+              : api("logout", {})
+                  .then(() => window.dispatchEvent(new Event("signedout")))
+                  .catch(error)
           }
         >
-          <LogOut size={18} /> Sign out
+          <LogOut size={18} /> {demo ? "Exit demo" : "Sign out"}
         </button>
       </aside>
       <main className="content">
         <header>
           <span className={"status " + (live ? "" : "off")}>
-            {live ? "Live updates" : "Reconnecting"}
+            {demo
+              ? "Demo · This browser only"
+              : live
+                ? "Live updates"
+                : "Reconnecting"}
           </span>
           <button
             className="flex items-center gap-3"
             aria-label="Switch accounts"
-            onClick={() => switcher(true)}
+            onClick={() => (demo ? location.assign("./") : switcher(true))}
           >
             <div className="text-right">
               <strong>{user.name}</strong>

@@ -16,6 +16,8 @@ How would you handle a student who joins a waiting list and then misses the newl
 
 https://github.com/Siddhi-arch/CampusGrid
 
+Try the interactive browser-only demo with sample data at https://siddhi-arch.github.io/CampusGrid/
+
 #FullStackDevelopment #PostgreSQL #TypeScript #SoftwareEngineering #CampusGrid
 
 ## Posting notes

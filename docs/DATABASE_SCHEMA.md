@@ -1,6 +1,6 @@
 # Database schema
 
-[server/schema.sql](../server/schema.sql) is the authoritative bootstrap script. Startup applies CREATE IF NOT EXISTS. [server/seed.sql](../server/seed.sql) runs only when seeding is enabled and the resource table is empty. Existing columns are not migrated automatically.
+[server/schema.sql](../server/schema.sql) is the authoritative bootstrap script. Startup applies CREATE IF NOT EXISTS. [server/seed.sql](../server/seed.sql) runs only when seeding is enabled and the resource table is empty. The staff upgrade adds columns and extends the booking status check on startup.
 
 | Table | Keys and important values |
 | --- | --- |
@@ -27,3 +27,7 @@ WHERE a.status='confirmed' AND b.status='confirmed'
 ```
 
 Limit database credentials to the service and operators. Schedule backups and restore drills. Audit and notification data contain identifiable information. Define retention and access rules before enrolling real users.
+
+## Staff upgrade
+
+users.active controls login and users.requested indicates a pending faculty request. resources.supervisor references users and may be null for admin-only supervision. resources.restricted activates lab review. bookings.purpose records standard, class, exam or official. Weekly occurrences share bookings.series (UUID). Pending requests have a separate unique partial index. The original confirmed-only GiST exclusion remains intact. Rejected and expired requests are retained.

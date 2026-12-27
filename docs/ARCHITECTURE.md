@@ -3,7 +3,7 @@
 ## Runtime
 One Node process serves Vite's dist assets, the /api router and WebSocket upgrades on /live. src/main.tsx handles session bootstrap and login. Dashboard.tsx loads role-specific navigation, catalog pages, reservations and reports. dialogs.tsx implements local date selection, editing and camera scanning. api.ts contains the shared HTTP helper, types and date formatting.
 
-The browser uses an opaque HttpOnly, SameSite Strict session cookie. Production adds Secure. Passwords use asynchronous scrypt with independent salts. The server stores SHA-256 digests of randomly generated session and ticket secrets. Every authenticated HTTP request reads current roles from PostgreSQL. Express applies Helmet, bounded JSON parsing, origin checks on browser writes, Zod validation and IP rate limits. Registration ignores role input. Staff accounts require operator access.
+The browser uses an opaque HttpOnly, SameSite Strict session cookie. Production adds Secure. Passwords use asynchronous scrypt with independent salts. The server stores SHA-256 digests of randomly generated session and ticket secrets. Every protected HTTP request reads current roles from PostgreSQL. Express applies Helmet, bounded JSON parsing, origin checks on browser writes, Zod validation and IP rate limits. Registration ignores role input. An operator provisions the initial admin. Administrators can promote existing accounts.
 
 ## Reservation path
 1. POST /api/bookings parses an offset-aware interval. The handler passes the authenticated account ID into reserve.
@@ -22,3 +22,11 @@ Redis caches six-row catalog pages for 30 seconds with a version key invalidated
 Every 15 seconds tick leases up to ten pending messages using SKIP LOCKED. SMTP runs outside the booking transaction. Failures retry after ten minutes, capped at six attempts. Delivery is at least once in design and duplicates are possible after a crash. Without SMTP, mail remains queued.
 
 Each resource is exclusive regardless of capacity. Utilization uses reserved hours clipped to a rolling 720-hour window, with separate check-in counts. Queue scans trade throughput for deterministic promotion. Larger campuses should measure queue length, pool saturation and WebSocket fan-out before scaling.
+
+## Account and approval boundaries
+
+Browser tabs use a separate random selector in sessionStorage. Each selector names an HttpOnly cookie containing its own opaque session secret. The selector alone cannot authorize a request. All signed-in accounts in one browser profile are accessible from the account picker. Use separate browser profiles for separate people. A role or activation change revokes the target sessions. Subsequent protected reads return 401 and clear the dashboard.
+
+Restricted lab requests by non-supervisors enter pending, which does not hold the interval. Assigned reviewers and admins act under the resource lock. Approval confirms a free interval or queues an occupied interval. Rejected requests cannot be reused. Supervisor reassignment applies to pending decisions. Pre-existing confirmations and waiting entries remain valid. Priority means a supervisor can reserve open slots ahead of pending requests. No confirmed booking is displaced.
+
+The weekly class engine expands calendar dates in PostgreSQL using the requested zone, preserving local start time and elapsed duration. One resource lock and transaction cover all inserts. A conflict rolls back the whole series. The shared series UUID links occurrences. Later decisions and cancellations are individual.

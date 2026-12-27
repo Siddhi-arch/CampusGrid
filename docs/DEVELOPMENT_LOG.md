@@ -36,3 +36,15 @@ To replay the sequence use git log --reverse --oneline, then git show --stat wit
 Following 8cd8921, provisioned three demo accounts and verified their logins. Added scripts/demo.ts to populate only the running development database. The loader requires the three demo accounts and the nine original resources. It locks resources, preserves existing reservations, creates twelve fictional participants, and inserts simulated events tagged campus-demo-v1 without sending mail. One transaction commits all changes and triggers the live refresh. The advisory lock and audit marker prevent duplicate loads.
 
 On 27 December 2026, verified 237 historical, 3 ongoing and 37 upcoming confirmed reservations, 7 waiting, 10 expired and 19 cancelled rows. There were 202 simulated check-ins and 544 synthetic audit entries. Both pre-existing reservations remained intact. The overlap query returned zero conflicts and a second invocation skipped the load. Historical times and utilization are illustrative. Development services are running again.
+
+## 08 · Role management, supervised resources and simultaneous dashboards
+
+After 69f90bb, extended server/schema.sql in place and added server/management.ts for access requests, role changes, account status and supervisor assignments. API authorization checks run server-side. Changed roles invalidate sessions. Removed supervisor assignments when faculty lose access. Public registration remains student-only.
+
+Extended reserve, decide, checkin and cancel in server/booking.ts and validation.ts. Weekly generation uses PostgreSQL calendar arithmetic and one transaction to avoid partial schedules. Assigned supervisors and admins can block open exam or event slots and review pending requests. Self-check-in is denied. services.ts expires pending requests.
+
+In app.ts and main.ts, paired named HttpOnly cookies with non-secret tab selectors for HTTP and WebSockets. src/Accounts.tsx and api.ts handle account selection. Dashboard.tsx, Management.tsx, main.tsx and dialogs.tsx expose role review, assignments, booking types and profile switching. Resource policy fields are read live so Redis catalog caching cannot delay supervision changes.
+
+An early logout response failed after deleting the session because its request parameter was misnamed. Corrected it and asserted HTTP 200. Commit 0d6f1a6 includes the feature code and expanded tests. Build passed with the existing icon warnings. All 12 test entries passed. Edge verified three simultaneous roles in one context, switching, reloads, independent logout, assignment and approval. A fresh 200-request load test confirmed exactly ten slots with 190 expected conflicts.
+
+Applied the migration to the local development database. Preserved all 315 bookings and 16 users. Assigned demo faculty to Robotics Lab, Networks Lab, Cinema Camera and Orion Hall. Restricted Networks Lab. Restarted the app and verified HTTP 200 on the homepage, /api/accounts and /api/health at both local hostnames.

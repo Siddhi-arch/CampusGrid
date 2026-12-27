@@ -41,3 +41,19 @@ wait=true allows queuing when occupied. An available interval confirms immediate
 Failures return JSON with an error string. Typical statuses include 400 validation, 401 unauthenticated, 403 role or origin denied, 404 missing, 409 conflict or expired pass, 413 oversized body, 429 rate limit and 500 service failure. Refresh availability after conflicts.
 
 Open a same-origin WebSocket at /live with the session cookie. A refresh text frame signals committed changes. Refetch relevant endpoints. The server accepts no client application messages. Reconnect and refresh after disconnection.
+
+## Roles and tabs · 0d6f1a6
+
+Send X-Account with value new on login or signup for an independent cookie. Save the returned slot in sessionStorage and send X-Account with that value on subsequent requests. Connect to /live?slot= followed by that same selector. The original cg cookie still works when the selector is empty. GET /accounts lists valid signed-in profiles for this cookie jar. POST /logout clears the selected session.
+
+| Endpoint | Contract |
+| --- | --- |
+| POST /faculty-request | Student requests review. Signup also accepts requestFaculty boolean |
+| GET /users | Admin reads users, role, active and requested |
+| POST /users/:id | Admin saves role and active for another account, resolving any pending access request |
+| GET /supervision | Staff retrieve assigned resources and pending requests. Admin sees all |
+| POST /supervision/:id | Admin supplies supervisor as faculty user ID or null and restricted as boolean |
+| POST /bookings/:id/decision | Supervisor or admin sends approve boolean for someone else's pending request |
+| POST /bookings | Additional fields purpose (standard, class, exam, official), weeks (1–16), zone (IANA time zone). Response includes first booking, series and count |
+
+Restricted requests can return pending. Approving an occupied interval returns waiting. Rejection returns rejected. Self-check-in and out-of-scope verification return 403. Staff can use class. Exam and official require supervisor or admin access.

@@ -29,3 +29,7 @@ Windows x64, Node 24.16.0, embedded PostgreSQL 19.0, memory limiter, no Redis. E
 | 2 | 0.928 | 215.43 | 37.30 | 381.95 | 463.54 | 10 | 190 |
 
 These short local runs establish correctness under contention. Successful reservation throughput, long-duration capacity and hosted latency require separate measurements. Redis integration, Docker, Linux CI, real camera scanning and external SMTP delivery were not exercised here.
+
+## Staff and multi-account regression · 0d6f1a6
+
+The updated npm test run reported 12 passes including the parent suite. Added supervisor checks, self-scan prevention, priority and approval collisions, weekly rollback, role controls, session revocation and explicit logout status. Headless Edge exercised three tabs in one cookie jar, reload, account switching, independent logout, People, supervisor assignment and a real student-to-faculty approval flow. The latest 200-request run returned 10 confirmations and 190 expected conflicts, 125.44 requests/s, p50 60.68 ms, p95 699.24 ms. This short local run was slower than the original two.

@@ -12,3 +12,10 @@ Added ignore files, AGENTS.md, strict tsconfig.json and vite.config.ts with Tail
 Extracted validation.ts so tests exercise the same interval parser as HTTP. app.ts mounts session and access checks, catalog, booking, staff and reporting routes. services.ts adds Redis, in-process development counters, expiry and SMTP delivery. main.ts attaches WebSockets to committed pg_notify events. account.ts provisions staff separately. scripts/local.ts starts a persistent development cluster.
 
 Added tests/support.ts to start a separate database, tests/engine.test.ts and tests/load.ts. After correcting the Windows runner, npm test reported 8 passed, 0 failed including suite container. Verified 1 acceptance and 31 conflicts, direct SQLSTATE 23P01, adjacency, promotion, session checks, replay rejection and outbox counts. Added the Vite HTML entry.
+
+## 04 · Client and browser verification
+8023448 finished the HTTP layer. First local load run with 8 sessions, 10 rounds of 20 requests and no Redis returned exactly 10 confirmations and 190 conflicts in 0.915 seconds (218.59 requests/s, p50 35.43 ms, p95 369.87 ms, max 435.47 ms). Includes initial database pool growth. This is local evidence only.
+
+Created src/main.tsx with Login, Campus artwork, Dashboard, Modal, Calendar, Editor and Scanner. React renders role-aware navigation. The date strip queries PostgreSQL through /availability. WebSocket events trigger fresh reads. QR creation and camera decoding are loaded on demand. src/styles.css imports Tailwind and adds the responsive sidebar, card layouts, modal and mobile navigation.
+
+TypeScript and Vite built successfully with lucide-react directive warnings. Added shutdown to server/main.ts and cleanup to scripts/local.ts. tests/browser.ts uses headless Edge against the built site and actual WebSocket server. It passed student signup, live connection, booking, mobile width checks at 390px, cancellation and logout. A loopback smtp-server captured two mails from tick. npm audit --omit=dev reported zero known vulnerabilities at the time.

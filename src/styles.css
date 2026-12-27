@@ -1,0 +1,89 @@
+@import "tailwindcss";
+:root{font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:#172543;background:#f5f7fc;--blue:#335fe8;--line:#e0e6f1}
+button,select{cursor:pointer}
+button,.row,header,.brand,.pager,p,.tools,.avatar{display:flex;align-items:center;gap:10px}
+button{font-weight:600;justify-content:center;transition:.18s}
+button:disabled{opacity:.53;cursor:default}
+button:focus-visible,input:focus,select:focus{outline:3px solid #87afff;outline-offset:2px}
+h1,h2,h3,.brand{font-weight:700;letter-spacing:-.035em;line-height:1.2;overflow-wrap:anywhere}
+h2{font-size:clamp(26px,3vw,34px);margin:6px 0}
+h3{font-size:21px}
+small{font-size:12px;font-weight:650;letter-spacing:.065em;text-transform:uppercase;color:#65728a}
+p{font-size:14px;color:#61708a;gap:6px;overflow-wrap:anywhere}
+p svg,.foot svg{width:17px;height:17px;flex-shrink:0}
+label{display:block;margin:18px 0;font-size:14px;font-weight:600}
+input:not([type=checkbox]),select,.outline,.primary,.link,.banner button{display:flex;min-height:44px;border-radius:10px;padding:10px 15px;background:white;border:1px solid var(--line);align-items:center}
+input:not([type=checkbox]),select{width:100%;margin-top:6px;font-weight:400;font-size:15px;min-width:0}
+.primary{color:white;background:var(--blue);border-color:transparent}
+.primary:hover:not(:disabled){background:#2047c5}
+.link{margin-top:9px;border:none;color:var(--blue)}
+.login{display:grid;min-height:100dvh;grid-template-columns:1fr 1fr;background:white}
+.login section{position:relative;overflow:hidden;background:linear-gradient(145deg,#182c77,#345de2 75%);padding:7% 10%;color:white;min-height:660px}
+.brand{font-size:23px;letter-spacing:-.04em}
+.brand svg{color:#87e8da}
+.login section>div:nth-child(2){margin-top:14%}
+.login small,.banner small{color:#b8f9ed}
+.login h1{font-size:clamp(46px,5vw,80px);margin:18px 0;line-height:1.05}
+.login section p{font-size:18px;color:#e3ebff;max-width:410px}
+.campus{position:absolute;bottom:-1px;right:0;width:100%;max-height:36%}
+.login form{margin:auto;width:min(385px,85%);padding:36px 0}
+.login form>p{margin:10px 0 32px}
+[role=alert]{color:#b3372d;margin:12px 0}
+.shell{display:grid;grid-template-columns:224px minmax(0,1fr)}
+aside{position:sticky;top:0;height:100dvh;background:#122042;color:white;padding:30px 16px;display:flex;flex-direction:column;gap:44px}
+aside .brand{margin-left:10px}
+aside button{width:100%;color:#bac6de;padding:13px 16px;justify-content:start;border-radius:10px;margin-bottom:6px;white-space:nowrap}
+aside button:hover{background:#233663}
+.active{background:var(--blue);color:white}
+.logout{margin-top:auto}
+header,.row,.banner{justify-content:space-between;flex-wrap:wrap}
+header{padding:14px 5%;border-bottom:1px solid var(--line);background:white}
+header p{display:block;font-size:12px}
+.avatar,.icon{background:#e6edff;color:#345cdb;width:43px;height:43px;border-radius:50%;justify-content:center}
+.status{display:inline-flex;align-items:center;gap:6px;background:#e4f8ef;color:#087854;font-weight:600;font-size:12px;padding:5px 10px;border-radius:24px}
+.status:before{content:"";width:7px;height:7px;background:currentColor;border-radius:100%}
+.off,.busy{background:#fff2d9;color:#985506}
+article{max-width:1330px;margin:auto;padding:30px 5%}
+.banner{margin:22px 0 32px;padding:26px 30px;background:radial-gradient(circle at 72% 165%,transparent 32%,#ffffff14 32% 38%,transparent 38% 45%,#ffffff10 45% 51%,transparent 51%),linear-gradient(115deg,#253f99,#3c6bef);color:white;display:flex;align-items:center;gap:18px;border-radius:18px}
+.banner p{color:#e0eaff}
+.banner h3{font-size:25px;margin:6px 0}
+.banner button{color:#2144af;font-size:14px}
+.tools{margin:20px 0}
+.tools input,.tools select,.search{width:auto;margin:0;font-size:14px}
+.search{position:relative;max-width:100%}
+.search svg{position:absolute;left:12px;top:14px;color:#667794}
+.search input:not([type=checkbox]){padding-left:36px;margin:0}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.panel,.card,.modal{background:white;border:1px solid var(--line);padding:22px;border-radius:16px;box-shadow:0 3px 8px #19326805;overflow-wrap:anywhere}
+.card{display:block;text-align:left;font-weight:400}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 22px #20356710;border-color:#a0b7ff}
+.card small{display:block;margin-top:18px;font-size:11px}
+.card h3,.panel h3{margin:4px 0 9px}
+.icon{display:grid;place-items:center;border-radius:13px}
+.c1{background:#ffedd9;color:#bd6128}.c2{background:#dcf7ef;color:#0b866c}.c3{background:#eee7ff;color:#7849c5}.c4{background:#ffebf1;color:#b73966}
+.foot{border-top:1px solid var(--line);padding-top:14px;margin-top:18px;color:var(--blue)}
+.pager{justify-content:center;margin:26px}
+.stack{display:grid;gap:12px;margin-top:22px}
+progress{width:100%;accent-color:var(--blue)}
+.overlay{position:fixed;inset:0;background:#07153c80;display:grid;place-items:center;z-index:5;padding:12px}
+.modal{width:min(470px,94vw);max-height:95dvh;overflow:auto;padding:26px}
+.modal>.row{margin-bottom:12px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:16px 0}
+.days button{flex-direction:column;gap:3px;padding:8px 0;border:1px solid var(--line);border-radius:10px;font-size:12px}
+.busy{display:inline-flex;margin:6px;padding:6px;border-radius:8px;font-size:13px}
+.toast{position:fixed;bottom:24px;right:4%;background:#132247;color:white;padding:16px 24px;border-radius:14px;max-width:92vw;z-index:10}
+@media(max-width:1090px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.shell{grid-template-columns:205px minmax(0,1fr)}}
+@media(max-width:810px){
+.shell,.login{display:block}
+aside{height:auto;padding:18px 12px 6px;gap:14px;position:relative}
+nav{display:flex;overflow:auto;gap:6px}
+aside button{width:auto;font-size:14px;padding:10px}
+.logout{position:absolute;right:12px;top:12px}
+.login section{min-height:0;padding:24px}
+.login section>div:nth-child(2){margin-top:34px}
+.login section p,.login small{display:none}
+.login h1{font-size:34px;width:65%}
+.campus{width:44%;max-height:none}
+article{padding-top:20px}
+}
+@media(max-width:590px){.cards{grid-template-columns:1fr}.tools>div,.search,.tools select{width:100%}.banner{padding:22px}.modal{padding:16px}.row{gap:8px}.login h1{font-size:29px}.campus{width:46%}}

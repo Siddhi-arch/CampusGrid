@@ -8,7 +8,8 @@
     "start": "tsx server/main.ts",
     "local": "tsx scripts/local.ts",
     "load": "tsx tests/load.ts",
-    "account": "tsx server/account.ts"
+    "account": "tsx server/account.ts",
+    "browser": "tsx tests/browser.ts"
   },
   "keywords": [],
   "author": "",
@@ -39,10 +40,12 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/smtp-server": "^3.5.13",
     "@types/ws": "^8.18.2",
     "embedded-postgres": "^19.0.0-beta.20",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
+    "smtp-server": "^3.23.4",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

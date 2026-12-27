@@ -1,5 +1,9 @@
 # Testing and benchmark record
 
+## Hosted verification
+
+[GitHub Actions verification](https://github.com/Siddhi-arch/CampusGrid/actions/runs/52070899921) passed for revision 3981bf7 on Ubuntu. All verification steps succeeded, including npm ci, build, PostgreSQL 17 and Redis 7 integration tests, load test, Chromium, Docker image build, Compose health probe, pg_dump and isolated pg_restore. Deployment was intentionally skipped. Earlier local-only results below describe their individual environments.
+
 ## Latest release run
 
 Node 24 on Windows with embedded PostgreSQL, no live Redis. The build completed with the existing lucide-react warnings. npm test passed all 12 entries. npm run browser passed three account tabs, a virtual camera stream through ZXing, role checks, audit display, loopback SMTP verification and password recovery, including expired and reused links, old-password rejection and session revocation. The 12-screen standalone tour also passed a separate Edge check at 1440px and 390px. No physical webcam or external SMTP provider was exercised.

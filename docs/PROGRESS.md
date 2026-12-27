@@ -11,8 +11,12 @@
 ## Verified locally
 See [test evidence](TESTING.md) for actual results. The updated local app was restarted on port 3000.
 
+## Public source and hosted verification
+
+[Public repository](https://github.com/Siddhi-arch/CampusGrid) · [GitHub Actions verification](https://github.com/Siddhi-arch/CampusGrid/actions/runs/52070899921) passed for 3981bf7, including Redis 7, PostgreSQL 17, Chromium, Docker build, Compose startup and an isolated backup restore. The application remains local.
+
 ## Open items
-- Validate Docker and Redis on a compatible host, run the hosted workflow and configure public DNS, HTTPS and external SMTP. No cloud resources were created.
+- Live application hosting, Pages publication and external SMTP delivery are deferred. No production resources were created.
 - Email verification and recovery passed loopback SMTP tests. Configure a verified sender for real delivery. ZXing passed with a synthetic video feed. Physical webcam permission and optical scanning still need device testing. Campus SSO is outside this release.
 - The UI books same-day intervals up to four hours. The API supports 24 hours. Resource capacity is informational. Booking history is capped at 500 results and the audit view shows 100 events.
 - Establish campus-specific retention, backup schedules and monitoring policies before rollout. Live refresh events carry no personal data. Existing WebSocket sessions are rechecked every 15 seconds.

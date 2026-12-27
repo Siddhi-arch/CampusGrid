@@ -32,4 +32,4 @@ The workflow verifies pushes, pull requests and manual runs using PostgreSQL 17,
 For rollback, preserve a database backup, restore the prior compatible release into the deployment directory, rebuild with the same Compose command and smoke-test. Review schema compatibility before reverting. Never remove production volumes during rollback.
 
 ## Verification boundary
-No remote, cloud VM, domain or credentials were configured for this workspace. No public deployment was attempted. Docker, Caddy, live Redis and the GitHub-hosted workflow still require infrastructure verification.
+The [GitHub Actions verification](https://github.com/Siddhi-arch/CampusGrid/actions/runs/52070899921) passed the build, Redis and PostgreSQL integration tests, Chromium flow, Docker build, container health check and isolated restore. The public gateway, DNS, external SMTP and production deploy job were not exercised.

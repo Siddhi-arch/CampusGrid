@@ -26,6 +26,7 @@ import {
   type User,
 } from "./booking.js";
 import { cache, limit } from "./services.js";
+import { access, sendAccess, verificationRequired } from "./access.js";
 export const app = express();
 const production = process.env.NODE_ENV === "production";
 if (process.env.PROXY_HOPS)
@@ -69,6 +70,7 @@ const cookie = {
   secure: production,
   path: "/",
 };
+api.use(access);
 api.post(["/register", "/login"], async (q, r) => {
   await limit("auth:" + q.ip, 15);
   const v = credentials.parse(q.body);
@@ -76,6 +78,7 @@ api.post(["/register", "/login"], async (q, r) => {
   const slot = q.get("X-Account") === "new" ? token().slice(0, 24) : "";
 
   let user;
+  let expectedPassword: string | null = null;
   if (q.path === "/register") {
     const { name } = registration.parse(q.body);
     const password = await hash(v.password);
@@ -89,6 +92,11 @@ api.post(["/register", "/login"], async (q, r) => {
       await audit(c, u.id, "register", {});
       return u;
     });
+    if (verificationRequired()) {
+      await sendAccess(v.email, "verify");
+      r.status(202).json({ verificationPending: true });
+      return;
+    }
   } else {
     const row = (
       await db.query("SELECT * FROM users WHERE email=$1", [v.email])
@@ -98,13 +106,25 @@ api.post(["/register", "/login"], async (q, r) => {
       row?.password || "0".repeat(64) + "." + "0".repeat(128),
     );
     ensure(valid && row?.active, 401, "Invalid credentials");
+    expectedPassword = row.password;
+    ensure(
+      !verificationRequired() || row.verified,
+      403,
+      "Verify your email before signing in. You can request another link below.",
+    );
     const { id, email, name, role, requested } = row;
     user = { id, email, name, role, requested };
   }
-  await db.query("INSERT INTO sessions(token,uid) VALUES($1,$2)", [
-    digest(session),
-    user.id,
-  ]);
+  ensure(
+    (
+      await db.query(
+        "INSERT INTO sessions(token,uid) SELECT $1,id FROM users WHERE id=$2 AND active AND ($3::text IS NULL OR password=$3) FOR SHARE",
+        [digest(session), user.id, expectedPassword],
+      )
+    ).rowCount,
+    401,
+    "Sign in again",
+  );
   r.cookie("cg" + slot, session, { ...cookie, maxAge: 604800000 }).json({
     ...user,
     slot,
@@ -134,8 +154,8 @@ export async function identify(header = "", slot = "") {
   const key = digest(value);
   const user: User = (
     await db.query(
-      "SELECT id,name,email,role,requested FROM users JOIN sessions ON uid=id WHERE token=$1 AND active AND expires>now()",
-      [key],
+      "SELECT id,name,email,role,requested FROM users JOIN sessions ON uid=id WHERE token=$1 AND active AND expires>now() AND (verified OR NOT $2::boolean)",
+      [key, verificationRequired()],
     )
   ).rows[0];
   if (user) return { user, key };
@@ -151,6 +171,20 @@ const admin = (u: User) =>
 import { management } from "./management.js";
 api.use(management);
 api.get("/me", (_, r) => r.json(r.locals.user));
+api.get("/operations", async (_, r) => {
+  admin(r.locals.user);
+  const {
+    rows: [mail],
+  } =
+    await db.query(`SELECT count(*) FILTER(WHERE sent IS NULL AND attempts<6)::int AS pending,
+    count(*) FILTER(WHERE sent IS NULL AND attempts>=6)::int AS failed FROM mail`);
+  r.json({
+    uptimeSeconds: Math.floor(process.uptime()),
+    database: { connections: db.totalCount, waiting: db.waitingCount },
+    redis: cache?.isReady ?? false,
+    mail: { ...mail, configured: Boolean(process.env.SMTP_URL) },
+  });
+});
 api.post("/logout", async (q, r) => {
   await db.query("DELETE FROM sessions WHERE token=$1", [r.locals.key]);
   r.clearCookie("cg" + (q.get("X-Account") || ""), cookie).json({ ok: true });
@@ -302,7 +336,7 @@ api.get("/audit", async (_, r) => {
   r.json(
     (
       await db.query(
-          `WITH recent AS (
+        `WITH recent AS (
              SELECT *, COALESCE(detail->>'booking',
                CASE WHEN action='check-in' THEN detail->>'id' END)::int AS booking_id
              FROM audit ORDER BY created DESC,id DESC LIMIT 100

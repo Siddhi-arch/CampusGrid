@@ -28,7 +28,7 @@ const { shutdown } = await import("../server/main.js");
 const { db } = await import("../server/db.js");
 try {
   await db.query(
-    "TRUNCATE resources,users,bookings,audit,mail,sessions RESTART IDENTITY",
+    "TRUNCATE resources,users,bookings,audit,mail,sessions,access_links RESTART IDENTITY",
   );
   await (await import("../server/db.js")).setup(true);
   const browser = await chromium.launch({
@@ -160,6 +160,33 @@ try {
     await lab.getByLabel("Require approval").check();
     await lab.getByText("Save").click();
     await admin.getByText("Changes saved").waitFor();
+    // Drive the actual ZXing decoder with the rendered pass through a virtual video stream.
+    await db.query("UPDATE resources SET supervisor=2 WHERE id=1");
+    await page.reload();
+    await page.getByText("My bookings").first().click();
+    await page.getByText("Get QR pass").first().click();
+    await qr.waitFor();
+    const source = await qr.getAttribute("src");
+    await page.keyboard.press("Escape");
+    await faculty.evaluate(`(async(src)=>{
+      const img=new Image()
+      img.src=src
+      await img.decode()
+      const canvas=document.createElement("canvas")
+      canvas.width=640;canvas.height=480
+      const ctx=canvas.getContext('2d')
+      Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+        const stream=canvas.captureStream(12)
+        const timer=setInterval(()=>{if(!stream.active)clearInterval(timer);else {ctx.fillStyle="white";ctx.fillRect(0,0,640,480);ctx.drawImage(img,170,90)}},80)
+        return stream
+      }})
+    })(${JSON.stringify(source)})`);
+    await faculty.getByText("Check-in", { exact: true }).click();
+    await faculty.getByText("Scan QR code").click();
+    await faculty.getByText(/Checked in · Booking/).waitFor({ timeout: 15000 });
+    console.log(
+      "ZXing camera pipeline decoded the student pass and checked in with a synthetic video stream",
+    );
     await page.reload();
     await page.getByText("Networks Lab").click();
     await page
@@ -214,6 +241,82 @@ try {
     await faculty.getByText("Hello, Faculty").waitFor();
     console.log(
       "Three concurrent tabs, account switching, isolated logout, assignment and lab approval passed",
+    );
+    process.env.VERIFY_EMAIL = "true";
+    const recovery = await browser.newContext();
+    const post = (path: string, data: object) =>
+      recovery.request.post(process.env.APP_ORIGIN + "/api/" + path, { data });
+    const creds = {
+      email: "mail@example.org",
+      password: "initial test password",
+    };
+    const link = async (kind: string) => {
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const code = messages
+          .join("\n")
+          .replace(/=\r?\n/g, "")
+          .replaceAll("=3D", "=")
+          .match(new RegExp("#" + kind + "=([a-f0-9]{64})"))?.[1];
+        if (code) return code;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw Error("No " + kind + " email");
+    };
+    assert.equal(
+      (await post("register", { ...creds, name: "Mail Tester" })).status(),
+      202,
+    );
+    assert.equal((await post("login", creds)).status(), 403);
+    const verify = await link("verify");
+    assert.equal(
+      (
+        await post("access/complete", { kind: "verify", code: verify })
+      ).status(),
+      200,
+    );
+    assert.equal((await post("login", creds)).status(), 200);
+    await db.query(
+      "INSERT INTO access_links(uid,kind,digest,expires) SELECT id,'reset',$1,now()-interval '1 second' FROM users WHERE email=$2",
+      [(await import("../server/db.js")).digest("a".repeat(64)), creds.email],
+    );
+    assert.equal(
+      (
+        await post("access/complete", {
+          kind: "reset",
+          code: "a".repeat(64),
+          password: creds.password,
+        })
+      ).status(),
+      400,
+    );
+    assert.equal(
+      (
+        await post("access/request", { kind: "reset", email: creds.email })
+      ).status(),
+      200,
+    );
+    const reset = await link("reset");
+    const password = "second test password";
+    const form = await recovery.newPage();
+    await form.goto(process.env.APP_ORIGIN + "/#reset=" + reset);
+    await form.getByLabel("New password").fill(password);
+    await form.getByRole("button", { name: "Reset password" }).click();
+    await form.getByText(/Success. Sign in/).waitFor();
+    assert.equal(
+      (await recovery.request.get(process.env.APP_ORIGIN + "/api/me")).status(),
+      401,
+    );
+    assert.equal(
+      (
+        await post("access/complete", { kind: "reset", code: reset, password })
+      ).status(),
+      400,
+    );
+    assert.equal((await post("login", creds)).status(), 401);
+    assert.equal((await post("login", { ...creds, password })).status(), 200);
+    await recovery.close();
+    console.log(
+      "Email verification, reset form, revocation and link replay checks passed",
     );
     assert.deepEqual(errors, []);
     console.log(

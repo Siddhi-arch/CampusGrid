@@ -79,7 +79,7 @@ export async function api(path: string, body?: unknown) {
       window.dispatchEvent(new Event("signedout"));
     throw Error(data.error);
   }
-  if (login) sessionStorage.setItem("account", data.slot);
+  if (login && data.slot) sessionStorage.setItem("account", data.slot);
   if (path === "logout") sessionStorage.removeItem("account");
   return data;
 }

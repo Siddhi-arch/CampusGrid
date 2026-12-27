@@ -5,7 +5,10 @@ All paths below are relative to /api. Send application/json with every POST, inc
 | Method and path | Access | Inputs and results |
 | --- | --- | --- |
 | GET /health | Public | Database and configured cache connectivity, returns ok |
-| POST /register | Public | name, email, password. Creates student and session |
+| POST /register | Public | name, email, password. Creates a student. Verification mode returns 202 with verificationPending and no session until login |
+| POST /access/request | Public | email and kind (verify or reset). Returns generic acceptance when mail is configured |
+| POST /access/complete | Public | kind, single-use code and new password for reset. Reset revokes sessions and outstanding passes |
+| GET /operations | Admin | Process uptime, database pool, Redis readiness and mail queue counts |
 | POST /login | Public | email, password. Returns id, name, email and role with session cookie |
 | POST /logout | Session | Invalidates this session and clears cookie |
 | GET /me | Session | Current user and role |

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CampusGrid · Product tour</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101e42;
+        color: white;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(1220px, 94%);
+        margin: auto;
+        padding: 24px 0;
+      }
+      header,
+      footer,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      strong {
+        font-size: 24px;
+        letter-spacing: -1px;
+        color: #79ead6;
+      }
+      a {
+        color: #befcf2;
+      }
+      section {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 34px;
+        align-items: center;
+        margin: 32px 0;
+      }
+      h1 {
+        font-size: 36px;
+        line-height: 1.1;
+        letter-spacing: -1px;
+        margin: 14px 0;
+      }
+      p {
+        color: #cbd6ef;
+      }
+      small {
+        color: #9deee0;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+      }
+      button {
+        border: 1px solid #7893ce;
+        border-radius: 10px;
+        padding: 12px 20px;
+        color: white;
+        background: #1c3368;
+        font: inherit;
+        cursor: pointer;
+      }
+      #next {
+        background: #3566e6;
+        border-color: transparent;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      img {
+        display: block;
+        width: 100%;
+        border-radius: 16px;
+      }
+      progress {
+        width: 100%;
+        accent-color: #66e0cf;
+        height: 8px;
+      }
+      @media (max-width: 850px) {
+        section {
+          grid-template-columns: 1fr;
+          gap: 14px;
+          margin: 16px 0;
+        }
+        h1 {
+          font-size: 26px;
+        }
+        p {
+          margin: 8px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>CampusGrid</strong
+        ><a href="./CampusGrid.mp4">Watch the 72-second video</a>
+      </header>
+      <section>
+        <div aria-live="polite">
+          <small id="number"></small>
+          <h1 id="title"></h1>
+          <p id="copy"></p>
+          <div class="actions">
+            <button id="back">Previous</button><button id="next">Next →</button>
+          </div>
+        </div>
+        <a id="full" target="_blank" rel="noopener"
+          ><img id="screen" width="1440" style="height: auto" alt=""
+        /></a>
+      </section>
+      <progress
+        id="step"
+        max="12"
+        value="1"
+        aria-label="Tour progress"
+      ></progress>
+      <footer>
+        <p>Interactive screenshot tour · Synthetic accounts and sample data</p>
+        <p>Use ← and → or select a screen to enlarge it.</p>
+      </footer>
+    </main>
+    <script>
+      const screens = [
+        [
+          "welcome",
+          "One campus calendar",
+          "Follow a student, a faculty supervisor and an administrator through a lab reservation.",
+        ],
+        [
+          "explore",
+          "Find a resource",
+          "The student searches equipment and rooms. Current availability is separate from the future booking calendar.",
+        ],
+        [
+          "request",
+          "Request a restricted lab",
+          "Networks Lab needs supervisor approval. The student chooses a start time and duration.",
+        ],
+        [
+          "pending",
+          "Track the request",
+          "A pending request leaves the slot open. PostgreSQL checks for conflicts again during approval.",
+        ],
+        [
+          "review",
+          "Review as faculty",
+          "The assigned supervisor sees the student and requested time. If the slot fills, approval moves the request to the waiting list.",
+        ],
+        [
+          "confirmed",
+          "Receive confirmation",
+          "A WebSocket event refreshes the student’s dashboard after the database transaction commits.",
+        ],
+        [
+          "ticket",
+          "Generate a pass",
+          "The single-use pass opens 15 minutes before the start and lasts at most five minutes. This sample is already invalid.",
+        ],
+        [
+          "checkin",
+          "Record arrival",
+          "An authorized staff member scans or enters the pass. A person cannot check themselves in.",
+        ],
+        [
+          "replay",
+          "Reject a reused pass",
+          "A second submission fails because the first check-in cleared the pass in the same transaction.",
+        ],
+        [
+          "audit",
+          "Trace each decision",
+          "The administrator can search the history by person, resource, booking number or outcome.",
+        ],
+        [
+          "analytics",
+          "Measure utilization",
+          "The dashboard separates elapsed reservation hours from actual check-ins across a rolling 30-day window.",
+        ],
+        [
+          "supervision",
+          "Assign supervisors",
+          "Administrators choose who can review requests and which labs require approval.",
+        ],
+      ];
+      const el = (id) => document.getElementById(id);
+      let i = 0;
+      function render() {
+        const [file, label, copy] = screens[i];
+        el("number").textContent = "Step " + (i + 1) + " of " + screens.length;
+        el("step").value = i + 1;
+        el("title").textContent = label;
+        el("copy").textContent = copy;
+        el("full").href = el("screen").src = "./" + file + ".png";
+        el("screen").alt = label + " in the CampusGrid interface";
+        el("back").disabled = i === 0;
+        el("next").textContent =
+          i === screens.length - 1 ? "Restart" : "Next →";
+      }
+      el("next").onclick = () => {
+        i = (i + 1) % screens.length;
+        render();
+      };
+      el("back").onclick = () => {
+        i = Math.max(0, i - 1);
+        render();
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") el("next").click();
+        if (e.key === "ArrowLeft") el("back").click();
+      });
+      render();
+    </script>
+  </body>
+</html>

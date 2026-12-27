@@ -29,6 +29,7 @@ export async function tick() {
   for (const key of memory.keys())
     if (!key.endsWith(":" + Math.floor(Date.now() / 60000))) memory.delete(key);
   await db.query("DELETE FROM sessions WHERE expires<=now()");
+  await db.query("DELETE FROM access_links WHERE expires<=now()");
   await db.query(
     "UPDATE bookings SET status='expired' WHERE status IN ('waiting','pending') AND starts<=now()",
   );

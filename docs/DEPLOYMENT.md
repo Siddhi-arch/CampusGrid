@@ -18,7 +18,7 @@ Compose keeps PostgreSQL and Redis off published ports. The application binds th
 | HOST, PORT | Direct Node binding, default 127.0.0.1 and 3000 |
 | DOMAIN | Public hostname for Caddy |
 
-Use a dedicated service account and encrypted SMTP endpoint. Percent-encode credentials in URLs. Without SMTP, accumulated messages remain in mail. Inspect existing queued recipients before enabling delivery. Monitor attempts >= 6 where sent is null. Set retention and backup policies.
+Use a dedicated service account and encrypted SMTP endpoint. Percent-encode credentials in URLs. Production requires SMTP_URL, MAIL_FROM and an HTTPS APP_ORIGIN. In development set VERIFY_EMAIL=true to require verification. With SMTP disabled locally, booking notices remain in mail. Inspect existing queued recipients before enabling delivery. Monitor attempts >= 6 where sent is null. Set retention and backup policies. See [release operations](RELEASE.md).
 
 ## Cloud VM with HTTPS
 1. Provision an authorized Linux VM with Docker and Compose v2. Point DNS at it. Expose 80 and 443, restrict SSH to authorized sources and keep data services private.

@@ -37,6 +37,18 @@ jobs:
         env:
           REDIS_URL: redis://localhost:6379/3
       - run: docker build -t campusgrid:verify .
+      - name: Smoke test the container stack and restore an isolated backup
+        env:
+          APP_IMAGE: campusgrid:verify
+          POSTGRES_PASSWORD: temporary_ci_only
+          SEED: "true"
+        run: |
+          set -eu
+          trap 'docker compose down' EXIT
+          docker compose up -d --no-build --wait --wait-timeout 180
+          node ops/check.mjs
+          file=$(sh ops/backup.sh)
+          sh ops/restore-check.sh "$file"
   deploy:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

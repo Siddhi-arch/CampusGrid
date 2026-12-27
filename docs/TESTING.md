@@ -1,5 +1,11 @@
 # Testing and benchmark record
 
+## Latest release run
+
+Node 24 on Windows with embedded PostgreSQL, no live Redis. The build completed with the existing lucide-react warnings. npm test passed all 12 entries. npm run browser passed three account tabs, a virtual camera stream through ZXing, role checks, audit display, loopback SMTP verification and password recovery, including expired and reused links, old-password rejection and session revocation. The 12-screen standalone tour also passed a separate Edge check at 1440px and 390px. No physical webcam or external SMTP provider was exercised.
+
+The new 200-request run took 1.502 seconds, yielding 10 confirmations, 190 conflicts and 133.19 requests/s including rejections. Median 58.64 ms, p95 605.96 ms and maximum 734.86 ms. Compare earlier runs below. Hardware load varies and these numbers are not a production SLO.
+
 Run from CampusGrid with Node 24 after npm ci. Run suites sequentially because they share disposable storage.
 
 | Command | Scope | Observed locally |

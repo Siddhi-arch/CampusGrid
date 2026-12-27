@@ -1,6 +1,7 @@
 import { embedded } from "../scripts/embedded.js";
 export async function testDatabase() {
   process.env.SMTP_URL = "";
+  process.env.VERIFY_EMAIL = "false";
   process.env.REDIS_URL ??= "";
   process.env.NODE_ENV = "test";
   process.env.APP_ORIGIN = "";
@@ -19,7 +20,7 @@ export async function fixture() {
   const { setup, db } = await import("../server/db.js");
   await setup();
   await db.query(
-    "TRUNCATE users,resources,bookings,mail,audit,sessions RESTART IDENTITY",
+    "TRUNCATE users,resources,bookings,mail,audit,sessions,access_links RESTART IDENTITY",
   );
   await setup(true);
   const { app } = await import("../server/app.js");

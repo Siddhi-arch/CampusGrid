@@ -23,6 +23,7 @@ test("PostgreSQL HTTP suite", async (t) => {
       "student",
     );
     assert.equal((await api("audit", undefined, staff)).status, 403);
+    assert.equal((await api("operations", undefined, staff)).status, 403);
     assert.equal((await api("bookings", {}, a)).status, 400);
     assert.equal(
       (
@@ -111,7 +112,7 @@ test("PostgreSQL HTTP suite", async (t) => {
   });
   await t.test("admin reporting, archive protection and logout", async () => {
     await db.query("UPDATE users SET role='admin' WHERE id=3");
-    for (const path of ["analytics", "audit"])
+    for (const path of ["analytics", "audit", "operations"])
       assert.equal((await api(path, undefined, staff)).status, 200);
     const resource = (await (await api("resources", undefined, a)).json())[0];
     assert.equal(

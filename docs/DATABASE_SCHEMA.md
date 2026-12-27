@@ -28,6 +28,9 @@ WHERE a.status='confirmed' AND b.status='confirmed'
 
 Limit database credentials to the service and operators. Schedule backups and restore drills. Audit and notification data contain identifiable information. Define retention and access rules before enrolling real users.
 
+## Account links
+users.verified tracks mailbox confirmation. access_links stores one SHA-256 digest per user and purpose (reset or verify), with a 20-minute expiry. Successful redemption deletes the link in the same transaction as the account change. SMTP sends the token in a URL fragment directly. No raw reset token is written to the booking outbox.
+
 ## Staff upgrade
 
 users.active controls login and users.requested indicates a pending faculty request. resources.supervisor references users and may be null for admin-only supervision. resources.restricted activates lab review. bookings.purpose records standard, class, exam or official. Weekly occurrences share bookings.series (UUID). Pending requests have a separate unique partial index. The original confirmed-only GiST exclusion remains intact. Rejected and expired requests are retained.

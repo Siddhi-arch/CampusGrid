@@ -44,3 +44,11 @@ BEGIN
  END IF;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending ON bookings(uid,rid,starts,ends) WHERE status='pending';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS verified boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS access_links(
+ uid int REFERENCES users ON DELETE CASCADE,
+ kind text CHECK(kind IN ('verify','reset')),
+ digest text UNIQUE NOT NULL,
+ expires timestamptz NOT NULL DEFAULT now()+interval '20 minutes',
+ PRIMARY KEY(uid,kind)
+);

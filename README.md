@@ -1,9 +1,43 @@
 # CampusGrid
-A shared resource reservation service with a React and TypeScript client, Express REST API, PostgreSQL booking engine, Redis acceleration, WebSocket refresh and SMTP notifications.
+
+[![Build and integration tests](https://github.com/Siddhi-arch/CampusGrid/actions/workflows/ci.yml/badge.svg)](https://github.com/Siddhi-arch/CampusGrid/actions/workflows/ci.yml) ![Node 24](https://img.shields.io/badge/Node.js-24-317947) ![React](https://img.shields.io/badge/React-19-145077) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-1d58a0) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-GiST-30577e) ![License](https://img.shields.io/badge/license-ISC-216653)
+
+CampusGrid helps students book shared labs, rooms and equipment. Faculty can approve requests and verify attendance, and administrators can track who reserved a resource and who actually checked in.
+
+**[72-second product walkthrough](docs/media/CampusGrid.mp4)** · [Test evidence](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Design decisions](docs/ARCHITECTURE.md)
+
+![Student resource finder with live occupancy and category filters](docs/media/explore.png)
+
+## What happens when 32 people request one slot?
+
+In the local concurrency test, one request succeeded and 31 received HTTP 409. The test sends 32 parallel requests from one session. A separate workload rotates eight accounts. The database also rejects conflicting writes sent directly through SQL.
+
+1. The API locks the requested resource in PostgreSQL. Different resources can proceed independently.
+2. A partial GiST exclusion constraint prevents overlapping confirmed bookings. Adjacent bookings are valid.
+3. Booking, audit and email queue writes commit together. If an insert fails, all three roll back.
+4. A cancellation gives the oldest compatible request a chance to move off the queue. WebSocket clients refresh after commit.
+
+```mermaid
+flowchart LR
+  U[Student · Faculty · Admin] --> UI[React + TypeScript]
+  UI -->|REST| A[Express]
+  A -->|Sessions · reservations · audit| DB[(PostgreSQL)]
+  A -->|Rate limits · catalog| R[(Redis)]
+  DB -->|LISTEN / NOTIFY| WS[WebSocket server]
+  WS -->|Refresh| UI
+  DB -->|Outbox| W[Mail worker]
+  W --> SMTP[SMTP]
+```
+
+| Faculty review | Audit trail |
+| --- | --- |
+| ![Lab requests and assigned resources](docs/media/review.png) | ![Reservation and attendance history](docs/media/audit.png) |
+
+Screens use synthetic data. For the standalone tour, open `docs/media/index.html` locally. The tour runs without database credentials. The application itself requires the API and PostgreSQL.
 
 ## Run locally on Windows
 
-Open PowerShell in CampusGrid. Node 24 is the tested runtime. Dependencies and the web build are already present in this workspace. After a fresh checkout run the first two commands once.
+Open PowerShell in CampusGrid. Node 24 is the tested runtime. After a fresh checkout run the first two commands once.
 
 ```powershell
 npm.cmd ci
@@ -43,6 +77,9 @@ Staff provisioning is insert-only. No default administrator passwords are includ
 Run npm test, npm run browser and npm run load sequentially. Browser testing requires a current build and Edge on Windows. All three reset disposable test data. Read [testing](docs/TESTING.md) before configuring external test services.
 
 ## Project guide
+- [Release checklist, backups and monitoring](docs/RELEASE.md)
+- [Portfolio notes and interview practice](docs/PORTFOLIO.md)
+- [ISC license](LICENSE)
 - [Development sequence and commits](docs/DEVELOPMENT_LOG.md)
 - [Architecture and booking flow](docs/ARCHITECTURE.md)
 - [Database schema](docs/DATABASE_SCHEMA.md)

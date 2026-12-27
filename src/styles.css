@@ -522,3 +522,61 @@ progress {
     width: 46%;
   }
 }
+
+.accountList {
+  display: grid;
+  gap: 6px;
+  margin-top: 20px;
+}
+.accountList button {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  justify-content: space-between;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.accountList b,
+.switchLabel {
+  color: var(--blue);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.accountList button:hover {
+  background: #edf3ff;
+}
+.controls {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.controls select {
+  width: auto;
+  max-width: min(300px, 100%);
+  margin: 0;
+}
+.controls label {
+  margin: 0;
+}
+.stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+aside nav {
+  overflow: auto;
+}
+@media (max-width: 810px) {
+  .switchLabel {
+    display: none;
+  }
+}
+@media (min-width: 811px) {
+  aside {
+    gap: 20px;
+  }
+  aside button {
+    padding: 10px 14px;
+  }
+}

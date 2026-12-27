@@ -6,6 +6,7 @@ import {
   fmt,
   time,
   categories,
+  type User,
   type Resource,
   type Range,
 } from "./api";
@@ -48,14 +49,21 @@ export function Modal({
   );
 }
 export function Calendar({
+  user,
   resource,
   rev,
   done,
 }: {
+  user: User;
   resource: Resource;
   rev: number;
   done: (s: string) => void;
 }) {
+  const [purpose, kind] = state("standard"),
+    [weeks, repeat] = state(1);
+  const manager = user.role === "admin" || user.id === resource.supervisor;
+  const restricted = resource.restricted && !manager;
+  const priority = purpose === "exam" || purpose === "official";
   const initial = new Date(Math.ceil((Date.now() + 60000) / 1800000) * 1800000);
   const [day, date] = state(local(initial)),
     [start, set] = state(initial.toTimeString().slice(0, 5)),
@@ -103,12 +111,19 @@ export function Calendar({
             rid: resource.id,
             starts: begins.toISOString(),
             ends: ends.toISOString(),
+            purpose,
+            weeks: purpose === "class" ? weeks : 1,
+            zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             wait: occupied,
           });
           done(
-            b.status === "confirmed"
-              ? "Reservation confirmed"
-              : "Added to waiting list",
+            b.status === "pending"
+              ? b.count + " request(s) sent for approval"
+              : b.count > 1
+                ? b.count + " weekly classes reserved"
+                : b.status === "confirmed"
+                  ? "Reservation confirmed"
+                  : "Added to waiting list",
           );
         } catch (e) {
           fail(String(e));
@@ -120,6 +135,45 @@ export function Calendar({
       <p>
         {resource.location} · Capacity {resource.capacity}
       </p>
+      {restricted && (
+        <p className="mt-3">
+          This lab requires approval. A request does not hold the slot.
+        </p>
+      )}
+      {user.role !== "student" && (
+        <label>
+          Reservation type
+          <select value={purpose} onChange={(e) => kind(e.target.value)}>
+            <option value="standard">Standard booking</option>
+            <option value="class">Weekly class</option>
+            {manager && (
+              <>
+                <option value="exam">Priority · Examination</option>
+                <option value="official">Priority · Official event</option>
+              </>
+            )}
+          </select>
+        </label>
+      )}
+      {purpose === "class" && (
+        <label>
+          Number of weeks
+          <select
+            value={weeks}
+            onChange={(e) => repeat(Number(e.target.value))}
+          >
+            {Array.from({ length: 16 }, (_, i) => (
+              <option key={i}>{i + 1}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {priority && (
+        <p>
+          Reserves an open time before pending requests. Confirmed bookings are
+          protected.
+        </p>
+      )}
       <label>
         Reservation date
         <input
@@ -161,7 +215,8 @@ export function Calendar({
             )
           }
         >
-          {time(b.starts)} – {time(b.ends)}
+          {time(b.starts)} – {time(b.ends)}{" "}
+          {["exam", "official"].includes(b.purpose || "") ? b.purpose : ""}
         </button>
       ))}
       <div className="grid grid-cols-2 gap-3">
@@ -192,15 +247,26 @@ export function Calendar({
       {error && <p role="alert">{error}</p>}
       <button
         className="primary w-full mt-5"
-        disabled={pending || +begins <= Date.now() || +ends > +offset(1)}
+        disabled={
+          (occupied && (priority || (purpose === "class" && weeks > 1))) ||
+          pending ||
+          +begins <= Date.now() ||
+          +ends > +offset(1)
+        }
       >
         {+begins <= Date.now()
           ? "Select a future time"
           : +ends > +offset(1)
             ? "Choose a shorter slot"
-            : occupied
-              ? "Join waiting list"
-              : "Confirm booking"}
+            : occupied && (priority || (purpose === "class" && weeks > 1))
+              ? "Choose an open slot"
+              : restricted
+                ? "Request approval"
+                : priority
+                  ? "Reserve priority slot"
+                  : occupied
+                    ? "Join waiting list"
+                    : "Confirm booking"}
         <ArrowRight size={18} />
       </button>
     </form>

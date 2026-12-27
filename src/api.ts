@@ -6,7 +6,13 @@ import {
   Armchair,
   Box,
 } from "lucide-react";
-export type User = { name: string; email: string; role: string };
+export type User = {
+  id: number;
+  requested?: boolean;
+  name: string;
+  email: string;
+  role: string;
+};
 export type Resource = {
   id: number;
   name: string;
@@ -14,10 +20,17 @@ export type Resource = {
   capacity: number;
   location: string;
   busy?: string;
+  restricted: boolean;
+  supervisor: number | null;
   active: boolean;
   total: string;
 };
-export type Range = { starts: string; ends: string };
+export type Range = {
+  purpose?: string;
+  series?: string;
+  starts: string;
+  ends: string;
+};
 export type Booking = Range & {
   id: number;
   name: string;
@@ -45,15 +58,20 @@ export function local(d: Date) {
     .slice(0, 10);
 }
 export async function api(path: string, body?: unknown) {
+  const login = path === "login" || path === "register";
+  const headers = {
+    "Content-Type": "application/json",
+    "X-Account": login ? "new" : sessionStorage.getItem("account") || "",
+  };
   const r = await fetch(
     "/api/" + path,
     body
       ? {
           method: "POST",
           body: JSON.stringify(body),
-          headers: { "Content-Type": "application/json" },
+          headers,
         }
-      : {},
+      : { headers },
   );
   const data = await r.json();
   if (!r.ok) {
@@ -61,5 +79,7 @@ export async function api(path: string, body?: unknown) {
       window.dispatchEvent(new Event("signedout"));
     throw Error(data.error);
   }
+  if (login) sessionStorage.setItem("account", data.slot);
+  if (path === "logout") sessionStorage.removeItem("account");
   return data;
 }

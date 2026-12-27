@@ -73,6 +73,8 @@ api.post(["/register", "/login"], async (q, r) => {
   await limit("auth:" + q.ip, 15);
   const v = credentials.parse(q.body);
   const session = token();
+  const slot = q.get("X-Account") === "new" ? token().slice(0, 24) : "";
+
   let user;
   if (q.path === "/register") {
     const { name } = registration.parse(q.body);
@@ -80,8 +82,8 @@ api.post(["/register", "/login"], async (q, r) => {
     user = await transaction(async (c) => {
       const u = (
         await c.query(
-          "INSERT INTO users(name,email,password) VALUES($1,$2,$3) RETURNING id,name,email,role",
-          [name, v.email, password],
+          "INSERT INTO users(name,email,password,requested) VALUES($1,$2,$3,$4) RETURNING id,name,email,role,requested",
+          [name, v.email, password, q.body.requestFaculty === true],
         )
       ).rows[0];
       await audit(c, u.id, "register", {});
@@ -95,40 +97,63 @@ api.post(["/register", "/login"], async (q, r) => {
       v.password,
       row?.password || "0".repeat(64) + "." + "0".repeat(128),
     );
-    ensure(valid && row, 401, "Invalid credentials");
-    const { id, email, name, role } = row;
-    user = { id, email, name, role };
+    ensure(valid && row?.active, 401, "Invalid credentials");
+    const { id, email, name, role, requested } = row;
+    user = { id, email, name, role, requested };
   }
   await db.query("INSERT INTO sessions(token,uid) VALUES($1,$2)", [
     digest(session),
     user.id,
   ]);
-  r.cookie("cg", session, { ...cookie, maxAge: 604800000 }).json(user);
+  r.cookie("cg" + slot, session, { ...cookie, maxAge: 604800000 }).json({
+    ...user,
+    slot,
+  });
 });
-export async function identify(header = "") {
-  const value = header.match(/(?:^|;\s*)cg=([a-f0-9]{64})/)?.[1];
+api.get("/accounts", async (q, r) => {
+  const cookies = (q.headers.cookie || "")
+    .split(/;\s*/)
+    .map((v) => /^cg([a-f0-9]{24}|)=([a-f0-9]{64})$/.exec(v))
+    .filter((x) => x !== null);
+  const slots = new Map(cookies.map((m) => [digest(m[2]), m[1]]));
+  const rows = await db.query(
+    "SELECT token,name,email,role FROM sessions JOIN users ON uid=id WHERE active AND expires>now() AND token=ANY($1::text[])",
+    [Array.from(slots.keys())],
+  );
+  r.json(
+    rows.rows.map(({ token, ...u }) => ({ ...u, slot: slots.get(token) })),
+  );
+});
+export async function identify(header = "", slot = "") {
+  if (slot && !/^[a-f0-9]{24}$/.test(slot)) return;
+  const value = header
+    .split(/;\s*/)
+    .find((s) => s.startsWith("cg" + slot + "="))
+    ?.split("=")[1];
   if (!value) return;
   const key = digest(value);
   const user: User = (
     await db.query(
-      "SELECT id,name,email,role FROM users JOIN sessions ON uid=id WHERE token=$1 AND expires>now()",
+      "SELECT id,name,email,role,requested FROM users JOIN sessions ON uid=id WHERE token=$1 AND active AND expires>now()",
       [key],
     )
   ).rows[0];
   if (user) return { user, key };
 }
 api.use(async (q, r, next) => {
-  const session = await identify(q.headers.cookie);
+  const session = await identify(q.headers.cookie, q.get("X-Account"));
   ensure(session, 401, "Please sign in");
   Object.assign(r.locals, session);
   next();
 });
 const admin = (u: User) =>
   ensure(u.role === "admin", 403, "Administrator access required");
+import { management } from "./management.js";
+api.use(management);
 api.get("/me", (_, r) => r.json(r.locals.user));
-api.post("/logout", async (_, r) => {
+api.post("/logout", async (q, r) => {
   await db.query("DELETE FROM sessions WHERE token=$1", [r.locals.key]);
-  r.clearCookie("cg", cookie).json({ ok: true });
+  r.clearCookie("cg" + (q.get("X-Account") || ""), cookie).json({ ok: true });
 });
 const resource = z.object({
   name: z.string().trim().min(2).max(80),
@@ -155,7 +180,7 @@ api.get("/resources", async (q, r) => {
     .parse(q.query);
   if (all === "yes") admin(r.locals.user);
   const key =
-    "catalog:" +
+    "catalog-v2:" +
     ((await cache?.get("catalogVersion")) || 0) +
     ":" +
     digest(JSON.stringify([page, search, category, all]));
@@ -170,13 +195,13 @@ api.get("/resources", async (q, r) => {
   }
   const items = JSON.parse(result);
   const busy = await db.query(
-    `SELECT rid,starts,ends FROM bookings WHERE rid=ANY($1::int[]) AND status='confirmed' AND starts<=now() AND ends>now()`,
+    `SELECT r.id rid,r.supervisor,r.restricted,b.ends busy FROM resources r LEFT JOIN bookings b ON b.rid=r.id AND b.status='confirmed' AND b.starts<=now() AND b.ends>now() WHERE r.id=ANY($1::int[])`,
     [items.map((x: any) => x.id)],
   );
   r.json(
     items.map((x: any) => ({
       ...x,
-      busy: busy.rows.find((b) => b.rid === x.id)?.ends,
+      ...busy.rows.find((b) => b.rid === x.id),
     })),
   );
 });
@@ -188,12 +213,17 @@ api.post(["/resources", "/resources/:id"], async (q, r) => {
   const data = await transaction(async (c) => {
     const values = [v.name, v.category, v.location, v.capacity, v.active];
     if (rid) {
-      await lock(c, rid);
+      const prior = await lock(c, rid);
+      ensure(
+        !prior.restricted || v.category === "Laboratory",
+        409,
+        "Remove lab restrictions before changing category",
+      );
       if (!v.active)
         ensure(
           !(
             await c.query(
-              "SELECT 1 FROM bookings WHERE rid=$1 AND ends>now() AND status IN ('waiting','confirmed')",
+              "SELECT 1 FROM bookings WHERE rid=$1 AND ends>now() AND status IN ('waiting','confirmed','pending')",
               [rid],
             )
           ).rowCount,
@@ -224,7 +254,7 @@ api.get("/availability", async (q, r) => {
   r.json(
     (
       await db.query(
-        "SELECT starts,ends FROM bookings WHERE rid=$1 AND starts<$3 AND ends>$2 AND status='confirmed' ORDER BY starts",
+        "SELECT starts,ends,purpose FROM bookings WHERE rid=$1 AND starts<$3 AND ends>$2 AND status='confirmed' ORDER BY starts",
         [rid, starts, ends],
       )
     ).rows,
@@ -236,14 +266,14 @@ api.get("/bookings", async (q, r) => {
   r.json(
     (
       await db.query(
-        `SELECT b.id,b.rid,b.starts,b.ends,b.status,b.checked,r.name,r.location,u.email FROM bookings b JOIN resources r ON r.id=rid JOIN users u ON u.id=uid WHERE uid=$1 OR $2 ORDER BY (ends>now() AND status IN ('confirmed','waiting')) DESC,abs(extract(epoch FROM starts-now())) LIMIT 500`,
+        `SELECT b.id,b.rid,b.starts,b.ends,b.status,b.purpose,b.series,b.checked,r.name,r.location,u.email FROM bookings b JOIN resources r ON r.id=rid JOIN users u ON u.id=uid WHERE uid=$1 OR $2 ORDER BY (ends>now() AND status IN ('confirmed','waiting','pending')) DESC,abs(extract(epoch FROM starts-now())) LIMIT 500`,
         [r.locals.user.id, all],
       )
     ).rows,
   );
 });
 api.post("/bookings", async (q, r) =>
-  r.status(201).json(await reserve(r.locals.user.id, request.parse(q.body))),
+  r.status(201).json(await reserve(r.locals.user, request.parse(q.body))),
 );
 api.post("/bookings/:id/cancel", async (q, r) =>
   r.json(await cancel(r.locals.user, id.parse(q.params.id))),
@@ -254,7 +284,7 @@ api.post("/bookings/:id/pass", async (q, r) =>
 api.post("/check-in", async (q, r) => {
   ensure(r.locals.user.role !== "student", 403, "Staff only");
   r.json(
-    await checkin(r.locals.user.id, z.string().length(64).parse(q.body.secret)),
+    await checkin(r.locals.user, z.string().length(64).parse(q.body.secret)),
   );
 });
 api.get("/analytics", async (_, r) => {
@@ -288,6 +318,10 @@ app.use(((e, q, r, next) => {
       .json({ error: e.issues[0].path.join(".") + " " + e.issues[0].message });
   if (e instanceof Failure)
     return r.status(e.status).json({ error: e.message });
+  if (e.constraint === "users_email_key")
+    return r
+      .status(409)
+      .json({ error: "Email already registered. Choose Sign in." });
   if (["23505", "23P01"].includes(e.code))
     return r
       .status(409)

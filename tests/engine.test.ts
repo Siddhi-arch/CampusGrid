@@ -99,6 +99,7 @@ test("PostgreSQL HTTP suite", async (t) => {
       "bookings/" +
       (await db.query("SELECT id FROM bookings WHERE uid=2")).rows[0].id +
       "/pass";
+    await db.query("UPDATE resources SET supervisor=3 WHERE id=1");
     const old = await (await api(path, {}, b)).json();
     const pass = await (await api(path, {}, b)).json();
     assert.equal((await api("check-in", pass, a)).status, 403);
@@ -117,7 +118,7 @@ test("PostgreSQL HTTP suite", async (t) => {
       (await api("resources/1", { ...resource, active: false }, staff)).status,
       409,
     );
-    await api("logout", {}, a);
+    assert.equal((await api("logout", {}, a)).status, 200);
     assert.equal((await api("me", undefined, a)).status, 401);
   });
   await t.test(
@@ -139,6 +140,84 @@ test("PostgreSQL HTTP suite", async (t) => {
       }
     },
   );
+  await t.test(
+    "scoped supervisors, independent reviews and weekly priority conflicts",
+    async () => {
+      const faculty = await signup(4);
+      await db.query("UPDATE users SET role='faculty' WHERE id=4");
+      assert.equal((await api("users", undefined, faculty)).status, 403);
+      assert.equal(
+        (await api("supervision/6", { supervisor: 4, restricted: true }, staff))
+          .status,
+        200,
+      );
+      const slot1 = slot(120, 6);
+      const studentBooking = await (await api("bookings", slot1, b)).json();
+      assert.equal(studentBooking.status, "pending");
+      const path = "bookings/" + studentBooking.id + "/decision";
+      assert.equal((await api(path, { approve: true }, b)).status, 403);
+      assert.equal(
+        (await api("bookings", { ...slot1, purpose: "exam" }, b)).status,
+        403,
+      );
+      assert.equal(
+        (await api("bookings", { ...slot1, purpose: "exam" }, faculty)).status,
+        201,
+      );
+      assert.equal(
+        (await (await api(path, { approve: true }, faculty)).json()).status,
+        "waiting",
+      );
+      assert.equal((await api(path, { approve: false }, faculty)).status, 409);
+      const weekly = {
+        ...slot(240, 6),
+        purpose: "class",
+        weeks: 3,
+        zone: "Asia/Kolkata",
+      };
+      const clash = await (
+        await api("bookings", slot(240 + 10080, 6), staff)
+      ).json();
+      assert.equal((await api("bookings", weekly, faculty)).status, 409);
+      assert.equal(
+        (await db.query("SELECT * FROM bookings WHERE series IS NOT NULL"))
+          .rowCount,
+        0,
+      );
+      await api("bookings/" + clash.id + "/cancel", {}, staff);
+      assert.equal(
+        (await (await api("bookings", weekly, faculty)).json()).count,
+        3,
+      );
+      const own = await (await api("bookings", slot(4, 6), faculty)).json();
+      const ticket = await (
+        await api("bookings/" + own.id + "/pass", {}, faculty)
+      ).json();
+      assert.equal((await api("check-in", ticket, faculty)).status, 403);
+      assert.equal((await api("check-in", ticket, staff)).status, 200);
+      const other = await (await api("bookings", slot(4, 8), b)).json();
+      const otherPass = await (
+        await api("bookings/" + other.id + "/pass", {}, b)
+      ).json();
+      assert.equal((await api("check-in", otherPass, faculty)).status, 403);
+    },
+  );
+  await t.test("role changes require admin and revoke sessions", async () => {
+    assert.equal((await api("faculty-request", {}, b)).status, 200);
+    assert.equal(
+      (await api("users/2", { role: "admin", active: true }, b)).status,
+      403,
+    );
+    assert.equal(
+      (await api("users/3", { role: "student", active: true }, staff)).status,
+      403,
+    );
+    assert.equal(
+      (await api("users/2", { role: "faculty", active: true }, staff)).status,
+      200,
+    );
+    assert.equal((await api("me", undefined, b)).status, 401);
+  });
   await t.test("rate limiter rejects over-budget traffic", async () => {
     const { limit } = await import("../server/services.js");
     const key = "test:" + Date.now();

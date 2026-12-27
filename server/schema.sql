@@ -29,3 +29,18 @@ CREATE TABLE IF NOT EXISTS mail(
  id serial PRIMARY KEY,recipient text NOT NULL,body text NOT NULL,attempts int DEFAULT 0,
  due timestamptz DEFAULT now(),sent timestamptz
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true,
+ ADD COLUMN IF NOT EXISTS requested boolean NOT NULL DEFAULT false;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS restricted boolean NOT NULL DEFAULT false,
+ ADD COLUMN IF NOT EXISTS supervisor int REFERENCES users;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT 'standard',
+ ADD COLUMN IF NOT EXISTS series uuid;
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='bookings'::regclass AND conname='booking_states') THEN
+ ALTER TABLE bookings DROP CONSTRAINT bookings_status_check;
+ ALTER TABLE bookings ADD CONSTRAINT booking_states CHECK(status IN ('confirmed','waiting','cancelled','expired','pending','rejected'));
+ END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending ON bookings(uid,rid,starts,ends) WHERE status='pending';

@@ -79,6 +79,11 @@ try {
     const created = await page.request.post(
       process.env.APP_ORIGIN + "/api/bookings",
       {
+        headers: {
+          "X-Account": await page.evaluate(() =>
+            sessionStorage.getItem("account")!,
+          ),
+        },
         data: {
           rid: 1,
           starts: new Date(starts),
@@ -117,6 +122,74 @@ try {
     await (await import("../server/services.js")).tick();
     assert.equal(messages.length, 3);
     assert.ok(notifications >= 2);
+
+    // One browser context deliberately shares the cookie jar across all three tabs.
+    await db.query("UPDATE users SET role='student'");
+    await db.query(
+      "INSERT INTO users(name,email,password,role) SELECT 'Faculty','faculty@example.org',password,'faculty' FROM users WHERE id=1",
+    );
+    await db.query(
+      "INSERT INTO users(name,email,password,role) SELECT 'Admin','admin@example.org',password,'admin' FROM users WHERE id=1",
+    );
+    async function signIn(p: typeof page, email: string) {
+      p.setDefaultTimeout(7000);
+      await p.getByLabel("Email address").fill(email + "@example.org");
+      await p.getByLabel("Password").fill("campus integration test");
+      await p.getByRole("button", { name: "Sign in", exact: true }).click();
+      await p.getByText("Live updates").waitFor();
+    }
+    await signIn(page, "sky");
+    async function add(email: string) {
+      await page.getByLabel("Switch accounts").click();
+      const next = page.context().waitForEvent("page", { timeout: 7000 });
+      await page.getByText("Add account in new tab").click();
+      const p = await next;
+      await page.keyboard.press("Escape");
+      await signIn(p, email);
+      return p;
+    }
+    const faculty = await add("faculty");
+    const admin = await add("admin");
+    for (const p of [page, faculty, admin]) await p.reload();
+    await page.getByText("Hello, Sky").waitFor();
+    await faculty.getByText("Hello, Faculty").waitFor();
+    await admin.getByText("Hello, Admin").waitFor();
+    await admin.getByText("Supervision", { exact: true }).click();
+    const lab = admin.locator("form").filter({ hasText: "Networks Lab" });
+    await lab.getByRole("combobox").selectOption("2");
+    await lab.getByLabel("Require approval").check();
+    await lab.getByText("Save").click();
+    await admin.getByText("Changes saved").waitFor();
+    await page.reload();
+    await page.getByText("Networks Lab").click();
+    await page
+      .locator("input[type=date]")
+      .fill(new Date(Date.now() + 259200000).toISOString().slice(0, 10));
+    await page.locator("input[type=time]").fill("10:00");
+    await page.getByText("Request approval", { exact: true }).click();
+    await page.getByText(/sent for approval/).waitFor();
+    await faculty.getByText("Supervision", { exact: true }).click();
+    await faculty.getByRole("button", { name: "Approve", exact: true }).click();
+    await faculty.getByText("Request confirmed").waitFor();
+    await page.getByLabel("Switch accounts").click();
+    await page.getByText("faculty@example.org", { exact: true }).click();
+    await page.getByText("Hello, Faculty").waitFor();
+    await page.getByLabel("Switch accounts").click();
+    await page.getByText("sky@example.org", { exact: true }).click();
+    await page.getByText("Hello, Sky").waitFor();
+    await admin.getByText("People", { exact: true }).click();
+    const sky = admin.locator("form").filter({ hasText: "sky@example.org" });
+    await sky.getByRole("combobox").waitFor();
+    assert.equal(await sky.getByRole("combobox").inputValue(), "student");
+    await admin.getByText("Sign out").click();
+    await admin.getByText("Welcome back").waitFor();
+    await page.reload();
+    await faculty.reload();
+    await page.getByText("Hello, Sky").waitFor();
+    await faculty.getByText("Hello, Faculty").waitFor();
+    console.log(
+      "Three concurrent tabs, account switching, isolated logout, assignment and lab approval passed",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Browser, mobile width, WebSocket refresh, registration, booking, QR display, staff views, resource creation, analytics, cancellation, logout and 3 SMTP deliveries passed",

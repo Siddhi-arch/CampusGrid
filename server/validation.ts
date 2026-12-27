@@ -9,5 +9,10 @@ export const interval = z
   );
 export const request = interval.safeExtend({
   rid: id,
+  weeks: z.number().int().min(1).max(16).default(1),
+  purpose: z
+    .enum(["standard", "class", "exam", "official"])
+    .default("standard"),
+  zone: z.string().max(80).default("UTC"),
   wait: z.boolean().default(false),
 });

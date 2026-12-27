@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Dashboard, Brand } from "./Dashboard";
 import { api, type User } from "./api";
 import "./styles.css";
+import { Accounts } from "./Accounts";
 function Login({ setUser }: { setUser: (u: User) => void }) {
   const [register, toggle] = state(false),
     [error, fail] = state(""),
@@ -31,10 +32,12 @@ function Login({ setUser }: { setUser: (u: User) => void }) {
           set(true);
           try {
             setUser(
-              await api(
-                register ? "register" : "login",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              ),
+              await api(register ? "register" : "login", {
+                ...Object.fromEntries(new FormData(e.currentTarget)),
+                requestFaculty: new FormData(e.currentTarget).has(
+                  "requestFaculty",
+                ),
+              }),
             );
           } catch (e) {
             fail(String(e));
@@ -77,6 +80,12 @@ function Login({ setUser }: { setUser: (u: User) => void }) {
             autoComplete={register ? "new-password" : "current-password"}
           />
         </label>
+        {register && (
+          <label>
+            <input type="checkbox" name="requestFaculty" /> Request faculty
+            access for admin review
+          </label>
+        )}
         {error && <p role="alert">{error}</p>}
         <button className="primary w-full" disabled={busy}>
           {register ? "Create account" : "Sign in"}
@@ -94,6 +103,7 @@ function Login({ setUser }: { setUser: (u: User) => void }) {
             ? "Already registered? Sign in"
             : "New here? Create account"}
         </button>
+        {!register && <Accounts />}
       </form>
     </main>
   );
@@ -155,6 +165,12 @@ function App() {
     return () => window.removeEventListener("signedout", clear);
   }, []);
   effect(() => {
+    if (location.search === "?add") {
+      sessionStorage.removeItem("account");
+      history.replaceState(null, "", "/");
+      update(null);
+      return;
+    }
     api("me")
       .then(update)
       .catch(() => {

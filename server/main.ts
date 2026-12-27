@@ -17,11 +17,12 @@ const server = createServer(app);
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 256 });
 server.on("upgrade", async (req, socket, head) => {
   try {
+    const url = new URL(req.url || "/", "http://localhost");
     if (
-      req.url !== "/live" ||
+      url.pathname !== "/live" ||
       req.headers.origin !==
         (process.env.APP_ORIGIN || "http://" + req.headers.host) ||
-      !(await identify(req.headers.cookie))
+      !(await identify(req.headers.cookie, url.searchParams.get("slot") || ""))
     )
       return socket.destroy();
     sockets.handleUpgrade(req, socket, head, (ws) => {

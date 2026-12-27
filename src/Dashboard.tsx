@@ -31,6 +31,8 @@ import {
   type Booking,
 } from "./api";
 import { Calendar, Editor, Modal, Scanner } from "./dialogs";
+import { Accounts } from "./Accounts";
+import { Management } from "./Management";
 export function Brand() {
   return (
     <div className="brand">
@@ -39,6 +41,7 @@ export function Brand() {
   );
 }
 export function Dashboard({ user }: { user: User }) {
+  const [accounts, switcher] = state(false);
   const admin = user.role === "admin",
     staff = user.role !== "student";
   const [tab, go] = state("Explore"),
@@ -68,7 +71,8 @@ export function Dashboard({ user }: { user: User }) {
       ws = new WebSocket(
         (location.protocol === "https:" ? "wss://" : "ws://") +
           location.host +
-          "/live",
+          "/live?slot=" +
+          (sessionStorage.getItem("account") || ""),
       );
       ws.onopen = () => {
         online(true);
@@ -100,6 +104,7 @@ export function Dashboard({ user }: { user: User }) {
     let active = true;
     const timer = setTimeout(async () => {
       try {
+        await api("me");
         if (tab === "Explore" || manage) {
           const rows = await api(
             "resources?" +
@@ -135,9 +140,13 @@ export function Dashboard({ user }: { user: User }) {
     Explore: LayoutGrid,
     "My bookings": CalendarDays,
   };
-  if (staff) nav["Check-in"] = ScanLine;
+  if (staff) {
+    nav["Check-in"] = ScanLine;
+    nav["Supervision"] = TicketCheck;
+  }
   if (admin)
     Object.assign(nav, {
+      People: Users,
       Resources: Settings2,
       "All bookings": TicketCheck,
       Analytics: ChartColumn,
@@ -188,13 +197,18 @@ export function Dashboard({ user }: { user: User }) {
           <span className={"status " + (live ? "" : "off")}>
             {live ? "Live updates" : "Reconnecting"}
           </span>
-          <div className="flex items-center gap-3">
+          <button
+            className="flex items-center gap-3"
+            aria-label="Switch accounts"
+            onClick={() => switcher(true)}
+          >
             <div className="text-right">
               <strong>{user.name}</strong>
               <p className="capitalize">{user.role}</p>
             </div>
             <b className="avatar">{user.name[0].toUpperCase()}</b>
-          </div>
+            <span className="switchLabel">Switch account ▾</span>
+          </button>
         </header>
         <article>
           <div className="row">
@@ -291,7 +305,10 @@ export function Dashboard({ user }: { user: User }) {
                               : "Available now"}
                         </span>
                       </div>
-                      <small>{x.category}</small>
+                      <small>
+                        {x.category}
+                        {x.restricted ? " · Restricted" : ""}
+                      </small>
                       <h3>{x.name}</h3>
                       <p>
                         <MapPin />
@@ -336,7 +353,7 @@ export function Dashboard({ user }: { user: User }) {
                 const active =
                   Date.parse(b.ends) > Date.now() &&
                   !b.checked &&
-                  ["confirmed", "waiting"].includes(b.status);
+                  ["confirmed", "waiting", "pending"].includes(b.status);
                 return (
                   <section key={b.id} className="panel row">
                     <div>
@@ -349,6 +366,11 @@ export function Dashboard({ user }: { user: User }) {
                             : b.status}
                       </small>
                       <h3>{b.name}</h3>
+                      {b.purpose !== "standard" && (
+                        <small>
+                          {b.purpose} {b.series ? " · Weekly" : ""}
+                        </small>
+                      )}
                       <p>
                         {fmt(b.starts)} – {fmt(b.ends)}
                       </p>
@@ -399,6 +421,15 @@ export function Dashboard({ user }: { user: User }) {
               })}
             </div>
           )}
+          {(tab === "People" || tab === "Supervision") && (
+            <Management
+              user={user}
+              tab={tab}
+              rev={rev}
+              reload={reload}
+              say={say}
+            />
+          )}
           {tab === "Check-in" && <Scanner />}
           {tab === "Analytics" && (
             <div className="stack">
@@ -434,10 +465,37 @@ export function Dashboard({ user }: { user: User }) {
           )}
         </article>
       </main>
+      {accounts && (
+        <Modal title="Switch account" close={() => switcher(false)}>
+          <Accounts />
+          <button
+            className="primary w-full mt-4"
+            onClick={() => window.open("/?add", "_blank", "noopener")}
+          >
+            Add account in new tab
+          </button>
+          {!staff && (
+            <button
+              className="link w-full"
+              disabled={user.requested}
+              onClick={() =>
+                api("faculty-request", {})
+                  .then(() => location.reload())
+                  .catch(error)
+              }
+            >
+              {user.requested
+                ? "Faculty access requested"
+                : "Request faculty access"}
+            </button>
+          )}
+        </Modal>
+      )}
       {selected && (
         <Modal close={() => select(undefined)} title={selected.name}>
           <Calendar
-            resource={selected}
+            user={user}
+            resource={resources.find((x) => x.id === selected.id) ?? selected}
             rev={rev}
             done={(s) => {
               select(undefined);

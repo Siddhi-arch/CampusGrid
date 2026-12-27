@@ -30,7 +30,7 @@ export async function tick() {
     if (!key.endsWith(":" + Math.floor(Date.now() / 60000))) memory.delete(key);
   await db.query("DELETE FROM sessions WHERE expires<=now()");
   await db.query(
-    "UPDATE bookings SET status='expired' WHERE status='waiting' AND starts<=now()",
+    "UPDATE bookings SET status='expired' WHERE status IN ('waiting','pending') AND starts<=now()",
   );
   if (!smtp) return;
   const mail =

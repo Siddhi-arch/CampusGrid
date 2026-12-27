@@ -1,0 +1,31 @@
+# Testing and benchmark record
+
+Run from CampusGrid with Node 24 after npm ci. Run suites sequentially because they share disposable storage.
+
+| Command | Scope | Observed locally |
+| --- | --- | --- |
+| npm run build | Strict TypeScript then Vite | Passed. Two nonfatal lucide-react use-client warnings |
+| npm test | Node test runner, Express HTTP and PostgreSQL | 10 passes including parent suite, 0 failures |
+| npm run browser | Playwright and loopback SMTP | Passed on headless Edge with 3 captured messages |
+| npm run load | Concurrent HTTP booking benchmark | Passed on two runs |
+| npm audit --omit=dev | Registry vulnerability check at install time | 0 reported |
+
+## Isolation
+By default the Windows runner uses embedded PostgreSQL 19.0 under .local/suite on 55437. Development uses .local/dev on 55438. tests/support.ts accepts a TEST_DATABASE_URL environment variable only for database paths ending in _test. **These suites truncate application tables and reset identities. Always use a dedicated disposable database.** Use isolated Redis databases per suite when setting REDIS_URL, since counters persist through repeated runs. Browser tests require free loopback ports 3037 and 25256 and a current build. Windows uses Edge. Elsewhere install Playwright Chromium with npx playwright install --with-deps chromium.
+
+## Assertions
+- Interval parser rejects backwards ranges. HTTP rejects unauthenticated access, invalid input, role escalation and unauthorized cancellation.
+- 32 concurrent HTTP requests for the same interval yield exactly one success and 31 conflicts. Direct SQL bypassing the application fails with 23P01, while the exact next interval succeeds.
+- Queue ordering, duplicate prevention, promotion and mail counts are checked. Rotated QR tokens fail and two concurrent scans produce one success and one conflict.
+- A temporary failing mail constraint deliberately emits 23514. The test expects HTTP 500 and checks that both reservation and audit inserts rolled back. A separate budget test expects 429.
+- Browser automation registers a student, books, checks 390-pixel layouts for horizontal overflow, cancels, receives WebSocket frames and renders a QR PNG. The fixture updates the test user's role in SQL to inspect faculty and administrator views, creates and searches a resource, opens analytics and signs out. SMTP delivery uses a local capture server.
+
+## Local measurements
+Windows x64, Node 24.16.0, embedded PostgreSQL 19.0, memory limiter, no Redis. Eight authenticated sessions send ten successive bursts of 20 writes. Each burst contends for one new time interval on the same resource. Timing begins after signup and includes HTTP responses, both successes and expected conflicts. The pool grows on demand. Percentiles use ordered individual response times.
+
+| Run | Seconds | Requests/s | p50 ms | p95 ms | Max ms | Confirmed | Conflicts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.915 | 218.59 | 35.43 | 369.87 | 435.47 | 10 | 190 |
+| 2 | 0.928 | 215.43 | 37.30 | 381.95 | 463.54 | 10 | 190 |
+
+These short local runs establish correctness under contention. Successful reservation throughput, long-duration capacity and hosted latency require separate measurements. Redis integration, Docker, Linux CI, real camera scanning and external SMTP delivery were not exercised here.

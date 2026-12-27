@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {fixture,slot} from './support.js'
+test('interval validation',async()=>{
+ const {interval}=await import('../server/validation.js')
+ assert.equal(interval.safeParse({...slot(),ends:new Date().toISOString()}).success,false)
+ assert.equal(interval.safeParse(slot()).success,true)
+})
+test('PostgreSQL HTTP suite',async t=>{
+ const {db,api,signup,close}=await fixture()
+ t.after(close)
+ const a=await signup(1),b=await signup(2),staff=await signup(3)
+ await db.query("UPDATE users SET role='faculty' WHERE id=3")
+ await t.test('session, validation and roles',async()=>{
+ assert.equal((await api('resources')).status,401)
+ assert.equal((await (await api('me',undefined,a)).json()).role,'student')
+ assert.equal((await api('audit',undefined,staff)).status,403)
+ assert.equal((await api('bookings',{},a)).status,400)
+ assert.equal((await api('login',{email:'1@example.org',password:'incorrect password'})).status,401)
+ assert.equal((await api('login',{email:'1@example.org',password:'correct horse battery'})).status,200)
+ assert.equal((await (await api('resources?page=2',undefined,a)).json()).length,3)
+ })
+ const v=slot(5)
+ let winner:any
+ await t.test('32 simultaneous requests yield one winner',async()=>{
+ const results=await Promise.all(Array.from({length:32},()=>api('bookings',v,a)))
+ assert.equal(results.filter(x=>x.status===409).length,31)
+ winner=await results.find(x=>x.status===201)!.json()
+ })
+ await t.test('database rejects direct overlap and permits adjacency',async()=>{
+ const sql="INSERT INTO bookings(uid,rid,starts,ends,status) VALUES(1,1,$1,$2,'confirmed')"
+ await assert.rejects(db.query(sql,[v.starts,v.ends]),{code:'23P01'})
+ await db.query(sql,[v.ends,slot(70).ends])
+ })
+ await t.test('ownership, FIFO promotion, duplicate queue guard and outbox',async()=>{
+ const path='bookings/'+winner.id+'/cancel'
+ assert.equal((await api(path,{},b)).status,409)
+ for(const [cookie,status] of [[b,201],[staff,201],[b,409]] as const)assert.equal((await api('bookings',{...v,wait:true},cookie)).status,status)
+ assert.equal((await api(path,{},a)).status,200)
+ const rows=(await db.query("SELECT status FROM bookings WHERE uid IN (2,3) ORDER BY id")).rows
+ assert.deepEqual(rows.map(r=>r.status),['confirmed','waiting'])
+ assert.equal((await db.query('SELECT * FROM mail')).rowCount,5)
+ })
+ await t.test('pass rotation and atomic replay rejection',async()=>{
+ const path='bookings/'+(await db.query('SELECT id FROM bookings WHERE uid=2')).rows[0].id+'/pass'
+ const old=await (await api(path,{},b)).json()
+ const pass=await (await api(path,{},b)).json()
+ assert.equal((await api('check-in',pass,a)).status,403)
+ assert.equal((await api('check-in',old,staff)).status,409)
+ const responses=await Promise.all([1,2].map(()=>api('check-in',pass,staff)))
+ assert.deepEqual(responses.map(x=>x.status).sort(),[200,409])
+ })
+ await t.test('admin reporting, archive protection and logout',async()=>{
+ await db.query("UPDATE users SET role='admin' WHERE id=3")
+ for(const path of ['analytics','audit'])assert.equal((await api(path,undefined,staff)).status,200)
+ const resource=(await (await api('resources',undefined,a)).json())[0]
+ assert.equal((await api('resources/1',{...resource,active:false},staff)).status,409)
+ await api('logout',{},a)
+ assert.equal((await api('me',undefined,a)).status,401)
+ })
+})

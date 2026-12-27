@@ -1,9 +1,7 @@
 import {z} from 'zod'
 import {transaction,ensure,audit,digest,token,type Client} from './db.js'
-export const id=z.coerce.number().int().positive().max(2147483646)
-const instant=z.iso.datetime({offset:true}).transform(s=>new Date(s))
-export const interval=z.object({starts:instant,ends:instant}).refine(v=>+v.ends>+v.starts && +v.ends- +v.starts<=86400000,'Choose a positive duration up to 24 hours')
-export const request=interval.safeExtend({rid:id,wait:z.boolean().default(false)})
+import {request} from './validation.js'
+export * from './validation.js'
 export type User={id:number,name:string,email:string,role:'admin'|'student'|'faculty'}
 export async function lock(c:Client,rid:number){
  const resource=(await c.query('SELECT * FROM resources WHERE id=$1 FOR UPDATE',[rid])).rows[0]

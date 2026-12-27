@@ -31,6 +31,7 @@ import {
   type Booking,
 } from "./api";
 import { Calendar, Editor, Modal, Scanner } from "./dialogs";
+import { AuditLog } from "./AuditLog";
 import { Accounts } from "./Accounts";
 import { Management } from "./Management";
 export function Brand() {
@@ -450,19 +451,7 @@ export function Dashboard({ user }: { user: User }) {
               ))}
             </div>
           )}
-          {tab === "Audit log" && (
-            <div className="stack">
-              {report.map((x) => (
-                <section className="panel" key={x.id}>
-                  <strong>
-                    {x.action} · {x.email}
-                  </strong>
-                  <p>{fmt(x.created)}</p>
-                  <code>{JSON.stringify(x.detail)}</code>
-                </section>
-              ))}
-            </div>
-          )}
+          {tab === "Audit log" && <AuditLog events={report} />}
         </article>
       </main>
       {accounts && (

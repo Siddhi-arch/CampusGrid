@@ -57,3 +57,5 @@ Send X-Account with value new on login or signup for an independent cookie. Save
 | POST /bookings | Additional fields purpose (standard, class, exam, official), weeks (1–16), zone (IANA time zone). Response includes first booking, series and count |
 
 Restricted requests can return pending. Approving an occupied interval returns waiting. Rejection returns rejected. Self-check-in and out-of-scope verification return 403. Staff can use class. Exam and official require supervisor or admin access.
+
+GET /audit orders the most recent 100 events by created and id descending. Alongside the original event it returns actor_name, email, booking_id, resource_name, booked_for, supervisor_name and target_email where applicable. Joined names reflect current records. Use action for the historical outcome.

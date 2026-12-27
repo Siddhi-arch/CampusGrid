@@ -302,7 +302,23 @@ api.get("/audit", async (_, r) => {
   r.json(
     (
       await db.query(
-        "SELECT a.*,u.email FROM audit a LEFT JOIN users u ON u.id=actor ORDER BY a.id DESC LIMIT 100",
+          `WITH recent AS (
+             SELECT *, COALESCE(detail->>'booking',
+               CASE WHEN action='check-in' THEN detail->>'id' END)::int AS booking_id
+             FROM audit ORDER BY created DESC,id DESC LIMIT 100
+           )
+           SELECT a.*, actor_user.name AS actor_name, actor_user.email,
+             CASE WHEN a.action='resource' THEN a.detail->>'name' ELSE r.name END AS resource_name,
+             owner_user.email AS booked_for, supervisor.name AS supervisor_name,
+             target.email AS target_email
+           FROM recent a
+           LEFT JOIN users actor_user ON actor_user.id=a.actor
+           LEFT JOIN bookings b ON b.id=a.booking_id
+           LEFT JOIN users owner_user ON owner_user.id=b.uid
+           LEFT JOIN resources r ON r.id=COALESCE(b.rid,(a.detail->>'resource')::int,(a.detail->>'rid')::int)
+           LEFT JOIN users supervisor ON supervisor.id=(a.detail->>'supervisor')::int
+           LEFT JOIN users target ON target.id=(a.detail#>>'{before,id}')::int
+           ORDER BY a.created DESC,a.id DESC`,
       )
     ).rows,
   );

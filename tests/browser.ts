@@ -181,6 +181,31 @@ try {
     const sky = admin.locator("form").filter({ hasText: "sky@example.org" });
     await sky.getByRole("combobox").waitFor();
     assert.equal(await sky.getByRole("combobox").inputValue(), "student");
+    await admin.getByText("Audit log", { exact: true }).click();
+    const event = admin
+      .locator(".event")
+      .filter({ hasText: "Networks Lab" })
+      .filter({ hasText: "Confirmed" });
+    await event.getByText("faculty@example.org", { exact: true }).waitFor();
+    assert.match(await event.innerText(), /Booking #\d+/);
+    assert.ok(await event.locator("time").getAttribute("datetime"));
+    assert.equal(await admin.locator(".activity code").count(), 0);
+    await admin.getByLabel("Search audit log").fill("Pending approval");
+    await admin
+      .locator(".event")
+      .filter({ hasText: "Networks Lab" })
+      .getByText("sky@example.org", { exact: true })
+      .waitFor();
+    await admin.setViewportSize({ width: 390, height: 844 });
+    assert.ok(
+      await admin.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await admin.setViewportSize({ width: 1280, height: 900 });
+    console.log(
+      "Audit activity, actor, booking number, timestamp, historical status, search and mobile width passed",
+    );
     await admin.getByText("Sign out").click();
     await admin.getByText("Welcome back").waitFor();
     await page.reload();

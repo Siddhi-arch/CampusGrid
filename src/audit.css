@@ -1,0 +1,127 @@
+.activity {
+  container-type: inline-size;
+}
+.activityList {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.activityGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) 140px 126px;
+  gap: 18px;
+  align-items: center;
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.activityGrid.headings {
+  padding-block: 13px;
+  background: #edf2fb;
+}
+.activityGrid.event {
+  border-top: 1px solid var(--line);
+}
+.activityGrid.event:hover {
+  background: #f9fbff;
+}
+.eventTitle {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.eventTitle i {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #edf2ff;
+  color: #315ddd;
+  flex: 0 0 36px;
+  height: 36px;
+}
+.eventTitle div {
+  min-width: 0;
+}
+.activityGrid p,
+.activityGrid time span {
+  display: block;
+  font-size: 13px;
+  color: #5a6c86;
+  margin-top: 3px;
+}
+.eventBadge {
+  justify-self: start;
+  background: #eaf0ff;
+  color: #294db3;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.eventBadge:is(
+  [data-status="Confirmed"],
+  [data-status="Checked in"],
+  [data-status="Active"]
+) {
+  background: #ddf7ec;
+  color: #086046;
+}
+.eventBadge:is(
+  [data-status="Requested"],
+  [data-status="Pending approval"],
+  [data-status="Waitlisted"]
+) {
+  background: #fff1d5;
+  color: #8b4c04;
+}
+.eventBadge:is(
+  [data-status="Rejected"],
+  [data-status="Disabled"],
+  [data-status="Request declined"],
+  [data-status="Cancelled"]
+) {
+  background: #ffebed;
+  color: #a42b43;
+}
+@container (max-width:850px) {
+  .activityGrid.headings {
+    display: none;
+  }
+  .activityGrid.event {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px 8px;
+    padding: 16px;
+  }
+  .eventBadge {
+    grid-area: 1/2;
+    justify-self: end;
+  }
+  .activityGrid time {
+    text-align: right;
+  }
+  .eventActor strong:before {
+    content: "By ";
+    font-weight: 400;
+  }
+  .eventTitle i {
+    display: none;
+  }
+}
+@container (max-width:440px) {
+  .activityGrid.event {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .eventBadge {
+    grid-area: auto;
+    justify-self: start;
+  }
+  .activityGrid time {
+    text-align: left;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 13px;
+  }
+}

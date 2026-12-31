@@ -2,7 +2,6 @@ import { embedded } from "../scripts/embedded.js";
 export async function testDatabase() {
   process.env.SMTP_URL = "";
   process.env.VERIFY_EMAIL = "false";
-  process.env.REDIS_URL ??= "";
   process.env.NODE_ENV = "test";
   process.env.APP_ORIGIN = "";
   const stop = process.env.TEST_DATABASE_URL
@@ -20,12 +19,10 @@ export async function fixture() {
   const { setup, db } = await import("../server/db.js");
   await setup();
   await db.query(
-    "TRUNCATE users,resources,bookings,mail,audit,sessions,access_links RESTART IDENTITY",
+    "TRUNCATE booking_outbox,users,resources,bookings,audit,sessions,access_links RESTART IDENTITY",
   );
   await setup(true);
   const { app } = await import("../server/app.js");
-  const { cache } = await import("../server/services.js");
-  await cache?.connect();
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as { port: number };
@@ -53,7 +50,6 @@ export async function fixture() {
     async close() {
       server.close();
       server.closeAllConnections();
-      await cache?.quit();
       await db.end();
       await stop();
     },

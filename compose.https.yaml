@@ -1,0 +1,21 @@
+services:
+  app:
+    environment:
+      APP_ORIGIN: https://${CAMPUS_DOMAIN:?Set CAMPUS_DOMAIN}
+      NODE_ENV: production
+      PROXY_HOPS: "1"
+      VERIFY_EMAIL: "true"
+      SMTP_URL: ${SMTP_URL:?Set SMTP_URL}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+      SEED: "false"
+  gateway:
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", "${CAMPUS_DOMAIN:?Set CAMPUS_DOMAIN}", "--to", "app:3000"]
+    ports: ["80:80", "443:443"]
+    volumes: ["certificates:/data"]
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  certificates:

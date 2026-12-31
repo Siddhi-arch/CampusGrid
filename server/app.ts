@@ -25,7 +25,7 @@ import {
   lock,
   type User,
 } from "./booking.js";
-import { cache, limit } from "./services.js";
+import { limit } from "./services.js";
 import { access, sendAccess, verificationRequired } from "./access.js";
 export const app = express();
 const production = process.env.NODE_ENV === "production";
@@ -43,7 +43,6 @@ const api = express.Router();
 app.use("/api", api);
 api.get("/health", async (_, r) => {
   await db.query("SELECT 1");
-  await cache?.ping();
   r.json({ ok: true });
 });
 api.use(
@@ -171,20 +170,6 @@ const admin = (u: User) =>
 import { management } from "./management.js";
 api.use(management);
 api.get("/me", (_, r) => r.json(r.locals.user));
-api.get("/operations", async (_, r) => {
-  admin(r.locals.user);
-  const {
-    rows: [mail],
-  } =
-    await db.query(`SELECT count(*) FILTER(WHERE sent IS NULL AND attempts<6)::int AS pending,
-    count(*) FILTER(WHERE sent IS NULL AND attempts>=6)::int AS failed FROM mail`);
-  r.json({
-    uptimeSeconds: Math.floor(process.uptime()),
-    database: { connections: db.totalCount, waiting: db.waitingCount },
-    redis: cache?.isReady ?? false,
-    mail: { ...mail, configured: Boolean(process.env.SMTP_URL) },
-  });
-});
 api.post("/logout", async (q, r) => {
   await db.query("DELETE FROM sessions WHERE token=$1", [r.locals.key]);
   r.clearCookie("cg" + (q.get("X-Account") || ""), cookie).json({ ok: true });
@@ -213,31 +198,16 @@ api.get("/resources", async (q, r) => {
     })
     .parse(q.query);
   if (all === "yes") admin(r.locals.user);
-  const key =
-    "catalog-v2:" +
-    ((await cache?.get("catalogVersion")) || 0) +
-    ":" +
-    digest(JSON.stringify([page, search, category, all]));
-  let result = await cache?.get(key);
-  if (!result) {
-    const data = await db.query(
-      `SELECT *,count(*) OVER() total FROM resources WHERE (active OR $1) AND ($2='' OR category=$2) AND strpos(lower(name||' '||location),lower($3))>0 ORDER BY id LIMIT 6 OFFSET $4`,
-      [all === "yes", category, search, (page - 1) * 6],
-    );
-    result = JSON.stringify(data.rows);
-    await cache?.set(key, result, { EX: 30 });
-  }
-  const items = JSON.parse(result);
-  const busy = await db.query(
-    `SELECT r.id rid,r.supervisor,r.restricted,b.ends busy FROM resources r LEFT JOIN bookings b ON b.rid=r.id AND b.status='confirmed' AND b.starts<=now() AND b.ends>now() WHERE r.id=ANY($1::int[])`,
-    [items.map((x: any) => x.id)],
+  const { rows } = await db.query(
+    `SELECT r.*, r.id AS rid, count(*) OVER() AS total, b.ends AS busy
+     FROM resources r LEFT JOIN bookings b ON b.rid=r.id AND b.status='confirmed'
+       AND b.starts<=now() AND b.ends>now()
+     WHERE (r.active OR $1) AND ($2='' OR r.category=$2)
+       AND strpos(lower(r.name||' '||r.location),lower($3))>0
+     ORDER BY r.id LIMIT 6 OFFSET $4`,
+    [all === "yes", category, search, (page - 1) * 6],
   );
-  r.json(
-    items.map((x: any) => ({
-      ...x,
-      ...busy.rows.find((b) => b.rid === x.id),
-    })),
-  );
+  r.json(rows);
 });
 api.post(["/resources", "/resources/:id"], async (q, r) => {
   const actor = r.locals.user;
@@ -276,10 +246,6 @@ api.post(["/resources", "/resources/:id"], async (q, r) => {
     await audit(c, actor.id, "resource", row);
     return row;
   });
-  if (cache)
-    await cache
-      .incr("catalogVersion")
-      .catch(() => console.warn("Catalog invalidation delayed"));
   r.json(data);
 });
 api.get("/availability", async (q, r) => {

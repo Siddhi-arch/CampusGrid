@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 import { setup, db } from "./db.js";
-import { cache, tick } from "./services.js";
+import { tick } from "./services.js";
 import { app, identify } from "./app.js";
 const prod = process.env.NODE_ENV === "production";
 if (
@@ -9,15 +9,9 @@ if (
   (!process.env.MAIL_FROM || !process.env.SMTP_URL || !process.env.APP_ORIGIN)
 )
   throw Error("Email verification requires MAIL_FROM, SMTP_URL and APP_ORIGIN");
-if (
-  prod &&
-  (!process.env.REDIS_URL || !process.env.APP_ORIGIN?.startsWith("https://"))
-)
-  throw Error("Production requires Redis and an HTTPS APP_ORIGIN");
+if (prod && !process.env.APP_ORIGIN?.startsWith("https://"))
+  throw Error("Production requires an HTTPS APP_ORIGIN");
 await setup(process.env.SEED === "true");
-await cache?.connect();
-if (!process.env.SMTP_URL)
-  console.warn("SMTP disabled. Messages remain queued.");
 const server = createServer(app);
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 256 });
 const sessionKeys = new WeakMap<object, string>();
@@ -81,6 +75,5 @@ export async function shutdown() {
   server.close();
   server.closeAllConnections();
   listener.release(true);
-  await cache?.quit();
   await db.end();
 }

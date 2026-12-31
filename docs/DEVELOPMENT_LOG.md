@@ -73,3 +73,19 @@ Published the full main history to the authorized public Siddhi-arch/CampusGrid 
 After abb2f38, enabled Pages with the Actions build type and published the guided tour. For the requested free browser-only deployment, added a separate Vite demo mode. src/DemoHome.tsx selects synthetic profiles and src/demo.ts simulates bookings, review, waiting-list promotion, attendance and audit history. The UI shares data across tabs via browser storage and uses Web Locks where available. No shared authentication, SMTP, Redis or database is connected to this build.
 
 Updated the Pages workflow to publish demo-dist with the tour under /tour/. The standard application build retains the Express API. tests/demo.mjs passed locally under the repository URL prefix with three profiles, approval, audit history, a QR pass, a narrow viewport and zero API requests.
+
+## Simplified local build · December 2026
+
+The resource list and occupancy now use one PostgreSQL query. Removed the distributed cache, operations endpoint, booking notification queue and cloud gateway. Booking and audit still commit together. Account email remains available. Existing mail tables are left untouched and queued booking emails no longer send.
+
+Node 24 build and all 12 test entries passed with embedded PostgreSQL. The concurrency test accepted one of 32 simultaneous requests. The Edge check initially timed out on the virtual camera. Centering the fixture and bringing the faculty tab forward let the full browser suite pass. The standalone demo also passed. Physical cameras and external SMTP were outside this run. Compose configuration validated locally. Container startup and remote deployment were not tested.
+
+## Booking reliability
+
+The booking, audit entry and notification now commit together. A background task sends queued mail after commit. The optional HTTPS Compose override adds Caddy. The legacy mail table stays untouched.
+
+Node 24 build and 14 test entries passed. One of 32 competing requests succeeded. Tests forced an outbox failure, simulated an SMTP failure, advanced the retry time and raced two senders. Edge verified booking mail through local SMTP, account recovery, role checks and QR scanning from synthetic video. Both Compose files validated together. Docker was offline. Public hosting and external delivery remain unverified.
+
+## Placement portfolio release
+
+Rebuilt the application and browser demo. All 14 local test entries passed. The release illustrates the PostgreSQL concurrency test and transactional notification handling.

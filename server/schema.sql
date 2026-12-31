@@ -22,12 +22,14 @@ CREATE TABLE IF NOT EXISTS bookings(
 CREATE INDEX IF NOT EXISTS queue ON bookings(rid,id) WHERE status='waiting';
 CREATE INDEX IF NOT EXISTS history ON bookings(uid,starts);
 CREATE UNIQUE INDEX IF NOT EXISTS single_request ON bookings(uid,rid,starts,ends) WHERE status IN ('confirmed','waiting');
+CREATE TABLE IF NOT EXISTS booking_outbox(
+ id bigserial PRIMARY KEY, recipient text NOT NULL, body text NOT NULL,
+ attempts int NOT NULL DEFAULT 0, due timestamptz NOT NULL DEFAULT now(), sent timestamptz
+);
+CREATE INDEX IF NOT EXISTS pending_delivery ON booking_outbox(due,id)
+ WHERE sent IS NULL AND attempts<6;
 CREATE TABLE IF NOT EXISTS audit(
  id bigserial PRIMARY KEY, actor int REFERENCES users,action text NOT NULL,detail jsonb NOT NULL,created timestamptz DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS mail(
- id serial PRIMARY KEY,recipient text NOT NULL,body text NOT NULL,attempts int DEFAULT 0,
- due timestamptz DEFAULT now(),sent timestamptz
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true,

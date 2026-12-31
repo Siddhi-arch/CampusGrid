@@ -1,5 +1,20 @@
 # Project status
 
+## Booking reliability
+
+The booking, audit entry and notification now commit together. A background task sends queued mail after commit. The optional HTTPS Compose override adds Caddy. The legacy mail table stays untouched.
+
+Node 24 build and 14 test entries passed. One of 32 competing requests succeeded. Tests forced an outbox failure, simulated an SMTP failure, advanced the retry time and raced two senders. Edge verified booking mail through local SMTP, account recovery, role checks and QR scanning from synthetic video. Both Compose files validated together. Docker was offline. Public hosting and external delivery remain unverified.
+
+## Earlier simplified local build · December 2026
+
+The resource list and occupancy now use one PostgreSQL query. Removed the distributed cache, operations endpoint, booking notification queue and cloud gateway. Booking and audit still commit together. Account email remains available. Existing mail tables are left untouched and queued booking emails no longer send.
+
+Node 24 build and all 12 test entries passed with embedded PostgreSQL. The concurrency test accepted one of 32 simultaneous requests. The Edge check initially timed out on the virtual camera. Centering the fixture and bringing the faculty tab forward let the full browser suite pass. The standalone demo also passed. Physical cameras and external SMTP were outside this run. Compose configuration validated locally. Container startup and remote deployment were not tested.
+
+## Earlier versions
+
+
 ## Implemented
 - Independent Git repository, npm lockfile, TypeScript, React, Tailwind and Express.
 - Student registration, staff provisioning, role-aware dashboards and API checks.

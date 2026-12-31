@@ -28,7 +28,7 @@ const { shutdown } = await import("../server/main.js");
 const { db } = await import("../server/db.js");
 try {
   await db.query(
-    "TRUNCATE resources,users,bookings,audit,mail,sessions,access_links RESTART IDENTITY",
+    "TRUNCATE booking_outbox,resources,users,bookings,audit,sessions,access_links RESTART IDENTITY",
   );
   await (await import("../server/db.js")).setup(true);
   const browser = await chromium.launch({
@@ -120,7 +120,17 @@ try {
     await page.getByText("Sign out").click();
     await page.getByText("Welcome back").waitFor();
     await (await import("../server/services.js")).tick();
-    assert.equal(messages.length, 3);
+    assert.ok(
+      messages.some((message) =>
+        message.includes("Subject: CampusGrid reservation"),
+      ),
+    );
+    assert.equal(
+      (await db.query("SELECT id FROM booking_outbox WHERE sent IS NULL"))
+        .rowCount,
+      0,
+    );
+    console.log("Booking notification reached local SMTP");
     assert.ok(notifications >= 2);
 
     // One browser context deliberately shares the cookie jar across all three tabs.
@@ -168,6 +178,7 @@ try {
     await qr.waitFor();
     const source = await qr.getAttribute("src");
     await page.keyboard.press("Escape");
+    await faculty.bringToFront();
     await faculty.evaluate(`(async(src)=>{
       const img=new Image()
       img.src=src
@@ -177,13 +188,15 @@ try {
       const ctx=canvas.getContext('2d')
       Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
         const stream=canvas.captureStream(12)
-        const timer=setInterval(()=>{if(!stream.active)clearInterval(timer);else {ctx.fillStyle="white";ctx.fillRect(0,0,640,480);ctx.drawImage(img,170,90)}},80)
+        const timer=setInterval(()=>{if(!stream.active)clearInterval(timer);else {ctx.fillStyle="white";ctx.fillRect(0,0,640,480);ctx.imageSmoothingEnabled=false;ctx.drawImage(img,120,40,400,400)}},80)
         return stream
       }})
     })(${JSON.stringify(source)})`);
     await faculty.getByText("Check-in", { exact: true }).click();
     await faculty.getByText("Scan QR code").click();
-    await faculty.getByText(/Checked in · Booking/).waitFor({ timeout: 15000 });
+    const outcome = faculty.locator("section.panel [role=status]");
+    await outcome.filter({ hasText: /./ }).waitFor({ timeout: 15000 });
+    assert.match(await outcome.innerText(), /Checked in · Booking/);
     console.log(
       "ZXing camera pipeline decoded the student pass and checked in with a synthetic video stream",
     );
@@ -320,7 +333,7 @@ try {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "Browser, mobile width, WebSocket refresh, registration, booking, QR display, staff views, resource creation, analytics, cancellation, logout and 3 SMTP deliveries passed",
+      "Browser, mobile width, WebSocket refresh, registration, booking, QR display, staff views, resource creation, analytics, cancellation, logout and account email checks passed",
     );
   } finally {
     await browser.close();

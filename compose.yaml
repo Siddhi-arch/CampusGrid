@@ -13,14 +13,6 @@ services:
       timeout: 4s
       retries: 15
     restart: unless-stopped
-  redis:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
   app:
     build: .
     image: ${APP_IMAGE:-campusgrid:local}
@@ -28,7 +20,6 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       DATABASE_URL: postgres://campus:${POSTGRES_PASSWORD}@postgres:5432/campus
-      REDIS_URL: redis://redis:6379
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       NODE_ENV: ${NODE_ENV:-development}
       PROXY_HOPS: ${PROXY_HOPS:-0}
@@ -39,19 +30,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-  gateway:
-    profiles: ["public"]
-    image: caddy:2-alpine
-    ports: ["80:80", "443:443"]
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - certificates:/data
     restart: unless-stopped
 volumes:
   campusdata:
-  certificates:

@@ -9,7 +9,7 @@ The browser uses an opaque HttpOnly, SameSite Strict session cookie. Production 
 1. POST /api/bookings parses an offset-aware interval. The handler passes the authenticated account ID into reserve.
 2. transaction checks out one pg client for BEGIN through COMMIT or ROLLBACK. lock takes SELECT FOR UPDATE on the resource. All booking writers and archive operations use the same lock order. Reads following lock acquisition see committed changes at READ COMMITTED.
 3. overlaps tests existing start < requested end and existing end > requested start. A conflict returns 409 or inserts a waiting row if requested. The partial GiST exclusion constraint independently rejects conflicting confirmed writes, including direct SQL.
-4. record writes audit and email rows on that client. PostgreSQL delivers the notification only on commit. The HTTP handler returns after commit. Failures roll back all three writes.
+4. record writes an audit row and a booking_outbox row on that client. PostgreSQL delivers the notification only on commit. The HTTP handler returns after commit. Failures roll back the booking, audit and notification together.
 5. cancel locks the resource, verifies ownership or admin access and changes the row. It scans waiting IDs oldest first, confirming every future request that fits. A blocked long request does not prevent a shorter compatible one. The worker marks stale waiting entries expired.
 6. One dedicated LISTEN connection per process receives changes. Each authenticated socket gets only a refresh signal. Clients refetch protected views and also poll every 30 seconds for clock-driven changes and recovery.
 
@@ -17,9 +17,9 @@ The browser uses an opaque HttpOnly, SameSite Strict session cookie. Production 
 An owner can request a pass 15 minutes before start through end. Each issue replaces the previous digest. Staff submit the QR payload or paste its value. One conditional UPDATE checks expiration, status and unused state, writes checked and clears ticket. Concurrent scanners compete for one row. Only the winner commits an audit event. A pass is a bearer credential until consumed or expired.
 
 ## Operations and tradeoffs
-Redis caches six-row catalog pages for 30 seconds with a version key invalidated on edits. Current occupancy always comes from PostgreSQL. A Redis Lua counter sets expiration on first use per minute. Production requires Redis. Local mode permits memory counters and uncached catalog reads.
+A single PostgreSQL query returns the filtered catalog with current occupancy. In-memory request limits reset on restart and apply to one API process.
 
-Every 15 seconds tick leases up to ten pending messages using SKIP LOCKED. SMTP runs outside the booking transaction. Failures retry after ten minutes, capped at six attempts. Delivery is at least once in design and duplicates are possible after a crash. Without SMTP, mail remains queued.
+Every 15 seconds the server cleans up expired sessions and access links, expires old requests and checks socket sessions. Booking updates use the dashboard. Only account links use SMTP.
 
 Each resource is exclusive regardless of capacity. Utilization uses reserved hours clipped to a rolling 720-hour window, with separate check-in counts. Queue scans trade throughput for deterministic promotion. Larger campuses should measure queue length, pool saturation and WebSocket fan-out before scaling.
 

@@ -33,10 +33,12 @@ async function overlaps(c: Client, rid: number, start: Date, end: Date) {
 async function record(c: Client, actor: number, b: any) {
   await audit(c, actor, b.status, { booking: b.id, resource: b.rid });
   await c.query(
-    `INSERT INTO mail(recipient,body) SELECT email, $3 || ' · ' || name_resource || ' · ' || $4 FROM users CROSS JOIN (SELECT name name_resource FROM resources WHERE id=$1) r WHERE users.id=$2`,
+    `INSERT INTO booking_outbox(recipient,body)
+     SELECT u.email, $3::text || ' - ' || r.name || ' - ' || $4::text
+     FROM users u CROSS JOIN resources r WHERE u.id=$1 AND r.id=$2`,
     [
-      b.rid,
       b.uid,
+      b.rid,
       "Booking #" + b.id + " " + b.status,
       b.starts.toISOString() + " to " + b.ends.toISOString(),
     ],

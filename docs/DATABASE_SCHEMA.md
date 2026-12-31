@@ -9,7 +9,6 @@
 | resources | Serial id, unique name, location, category, positive capacity, active |
 | bookings | Serial id, uid → users, rid → resources, starts, ends, status, checked, unique ticket digest, deadline |
 | audit | Bigserial id, actor → users, action, JSONB detail, created |
-| mail | Serial id, recipient, body, attempts, due, sent |
 
 ## Invariants
 All reservation times use timestamptz. The database rejects ends <= starts. prevent_overlap compares int4range(rid,rid,'[]') and tstzrange(starts,ends,'[)') with the GiST overlap operator on both dimensions for confirmed rows. Singleton integer ranges keep different resources independent without btree_gist. End-exclusive bounds permit an 11 AM start immediately after a booking ending at 11 AM. The single_request partial unique index covers identical active requests by the same user. Queue and history indexes support ordered scans.

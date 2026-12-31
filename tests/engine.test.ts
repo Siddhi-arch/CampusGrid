@@ -23,7 +23,6 @@ test("PostgreSQL HTTP suite", async (t) => {
       "student",
     );
     assert.equal((await api("audit", undefined, staff)).status, 403);
-    assert.equal((await api("operations", undefined, staff)).status, 403);
     assert.equal((await api("bookings", {}, a)).status, 400);
     assert.equal(
       (
@@ -58,6 +57,35 @@ test("PostgreSQL HTTP suite", async (t) => {
     winner = await results.find((x) => x.status === 201)!.json();
   });
   await t.test(
+    "one notice, deferred retry and concurrent delivery",
+    async () => {
+      const { deliver } = await import("../server/services.js");
+      const notices = await db.query("SELECT * FROM booking_outbox");
+      assert.equal(notices.rowCount, 1);
+      assert.equal(notices.rows[0].recipient, "1@example.org");
+      assert.ok(notices.rows[0].body.includes("#" + winner.id + " "));
+      await deliver(async () => {
+        throw Error("SMTP offline");
+      });
+      const sent: string[] = [];
+      const send = async ({ body }: { body: string }) => sent.push(body);
+      await deliver(send);
+      assert.equal(sent.length, 0);
+      await db.query("UPDATE booking_outbox SET due=now()");
+      await Promise.all([deliver(send), deliver(send)]);
+      await deliver(send);
+      assert.deepEqual(sent, [notices.rows[0].body]);
+      assert.equal(
+        (
+          await db.query(
+            "SELECT attempts FROM booking_outbox WHERE sent IS NOT NULL",
+          )
+        ).rows[0].attempts,
+        2,
+      );
+    },
+  );
+  await t.test(
     "database rejects direct overlap and permits adjacency",
     async () => {
       const sql =
@@ -68,33 +96,29 @@ test("PostgreSQL HTTP suite", async (t) => {
       await db.query(sql, [v.ends, slot(70).ends]);
     },
   );
-  await t.test(
-    "ownership, FIFO promotion, duplicate queue guard and outbox",
-    async () => {
-      const path = "bookings/" + winner.id + "/cancel";
-      assert.equal((await api(path, {}, b)).status, 409);
-      for (const [cookie, status] of [
-        [b, 201],
-        [staff, 201],
-        [b, 409],
-      ] as const)
-        assert.equal(
-          (await api("bookings", { ...v, wait: true }, cookie)).status,
-          status,
-        );
-      assert.equal((await api(path, {}, a)).status, 200);
-      const rows = (
-        await db.query(
-          "SELECT status FROM bookings WHERE uid IN (2,3) ORDER BY id",
-        )
-      ).rows;
-      assert.deepEqual(
-        rows.map((r) => r.status),
-        ["confirmed", "waiting"],
+  await t.test("ownership, FIFO promotion, duplicate queue guard", async () => {
+    const path = "bookings/" + winner.id + "/cancel";
+    assert.equal((await api(path, {}, b)).status, 409);
+    for (const [cookie, status] of [
+      [b, 201],
+      [staff, 201],
+      [b, 409],
+    ] as const)
+      assert.equal(
+        (await api("bookings", { ...v, wait: true }, cookie)).status,
+        status,
       );
-      assert.equal((await db.query("SELECT * FROM mail")).rowCount, 5);
-    },
-  );
+    assert.equal((await api(path, {}, a)).status, 200);
+    const rows = (
+      await db.query(
+        "SELECT status FROM bookings WHERE uid IN (2,3) ORDER BY id",
+      )
+    ).rows;
+    assert.deepEqual(
+      rows.map((r) => r.status),
+      ["confirmed", "waiting"],
+    );
+  });
   await t.test("pass rotation and atomic replay rejection", async () => {
     const path =
       "bookings/" +
@@ -112,7 +136,7 @@ test("PostgreSQL HTTP suite", async (t) => {
   });
   await t.test("admin reporting, archive protection and logout", async () => {
     await db.query("UPDATE users SET role='admin' WHERE id=3");
-    for (const path of ["analytics", "audit", "operations"])
+    for (const path of ["analytics", "audit"])
       assert.equal((await api(path, undefined, staff)).status, 200);
     const resource = (await (await api("resources", undefined, a)).json())[0];
     assert.equal(
@@ -123,11 +147,11 @@ test("PostgreSQL HTTP suite", async (t) => {
     assert.equal((await api("me", undefined, a)).status, 401);
   });
   await t.test(
-    "a failed outbox write rolls back reservation and audit together",
+    "a failed audit write rolls back reservation and audit together",
     async () => {
       const before = (await db.query("SELECT * FROM audit")).rowCount;
       await db.query(
-        "ALTER TABLE mail ADD CONSTRAINT simulate_failure CHECK(false) NOT VALID",
+        "ALTER TABLE audit ADD CONSTRAINT simulate_failure CHECK(false) NOT VALID",
       );
       try {
         assert.equal((await api("bookings", slot(45, 4), b)).status, 500);
@@ -137,10 +161,26 @@ test("PostgreSQL HTTP suite", async (t) => {
         );
         assert.equal((await db.query("SELECT * FROM audit")).rowCount, before);
       } finally {
-        await db.query("ALTER TABLE mail DROP CONSTRAINT simulate_failure");
+        await db.query("ALTER TABLE audit DROP CONSTRAINT simulate_failure");
       }
     },
   );
+  await t.test("outbox failure rolls back booking and audit", async () => {
+    const before = (await db.query("SELECT * FROM audit")).rowCount;
+    await db.query(
+      "ALTER TABLE booking_outbox ADD CONSTRAINT fail_notice CHECK(false) NOT VALID",
+    );
+    try {
+      assert.equal((await api("bookings", slot(45, 4), b)).status, 500);
+      assert.equal(
+        (await db.query("SELECT * FROM bookings WHERE rid=4")).rowCount,
+        0,
+      );
+      assert.equal((await db.query("SELECT * FROM audit")).rowCount, before);
+    } finally {
+      await db.query("ALTER TABLE booking_outbox DROP CONSTRAINT fail_notice");
+    }
+  });
   await t.test(
     "scoped supervisors, independent reviews and weekly priority conflicts",
     async () => {

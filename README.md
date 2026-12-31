@@ -1,8 +1,12 @@
 # CampusGrid
 
+[How a booking survives an email outage](docs/INTERVIEW.md) · [Interview and résumé notes](docs/PORTFOLIO.md)
+
+**One room, 32 simultaneous requests.** A PostgreSQL-backed test accepted one booking and rejected 31 conflicts. The reservation, audit entry and email notification commit together. A background sender retries failed deliveries. [See the concurrency and rollback tests](tests/engine.test.ts).
+
 **[Launch the interactive demo](https://siddhi-arch.github.io/CampusGrid/)** · [Take the guided tour](https://siddhi-arch.github.io/CampusGrid/tour/)
 
-Select Student, Faculty or Administrator without a password. Open each role in a separate tab in the same browser profile to try a Networks Lab request and approval. This public build uses synthetic records stored in your browser. Reset demo restores the examples. Real accounts, shared PostgreSQL transactions, Redis and mail run only in the full application.
+Select Student, Faculty or Administrator without a password. Open each role in a separate tab in the same browser profile to try a Networks Lab request and approval. This public build uses synthetic records stored in your browser. Reset demo restores the examples. Real accounts, shared PostgreSQL transactions and account recovery run only in the full application.
 
 [![Build and integration tests](https://github.com/Siddhi-arch/CampusGrid/actions/workflows/ci.yml/badge.svg)](https://github.com/Siddhi-arch/CampusGrid/actions/workflows/ci.yml) ![Node 24](https://img.shields.io/badge/Node.js-24-317947) ![React](https://img.shields.io/badge/React-19-145077) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-1d58a0) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-GiST-30577e) ![License](https://img.shields.io/badge/license-ISC-216653)
 
@@ -12,13 +16,17 @@ CampusGrid helps students book shared labs, rooms and equipment. Faculty can app
 
 ![Student resource finder with live occupancy and category filters](docs/media/explore.png)
 
+## Follow one booking
+
+Start with POST /bookings in [app.ts](server/app.ts). Follow reserve, lock and overlaps in [booking.ts](server/booking.ts). Predict the result for 9–11 followed by 11–12, then check prevent_overlap in [schema.sql](server/schema.sql).
+
 ## What happens when 32 people request one slot?
 
 In the local concurrency test, one request succeeded and 31 received HTTP 409. The test sends 32 parallel requests from one session. A separate workload rotates eight accounts. The database also rejects conflicting writes sent directly through SQL.
 
 1. The API locks the requested resource in PostgreSQL. Different resources can proceed independently.
 2. A partial GiST exclusion constraint prevents overlapping confirmed bookings. Adjacent bookings are valid.
-3. Booking, audit and email queue writes commit together. If an insert fails, all three roll back.
+3. The booking and its audit entry commit together. A failed audit insert rolls back the reservation.
 4. A cancellation gives the oldest compatible request a chance to move off the queue. WebSocket clients refresh after commit.
 
 ```mermaid
@@ -26,11 +34,8 @@ flowchart LR
   U[Student · Faculty · Admin] --> UI[React + TypeScript]
   UI -->|REST| A[Express]
   A -->|Sessions · reservations · audit| DB[(PostgreSQL)]
-  A -->|Rate limits · catalog| R[(Redis)]
   DB -->|LISTEN / NOTIFY| WS[WebSocket server]
   WS -->|Refresh| UI
-  DB -->|Outbox| W[Mail worker]
-  W --> SMTP[SMTP]
 ```
 
 | Faculty review | Audit trail |
@@ -51,7 +56,7 @@ npm.cmd run local
 
 Open [CampusGrid](http://localhost:3000) and choose **New here? Create account**. Register with an email and a password of 12–128 characters. Select a resource and a future time. The calendar uses your device time zone. Use a second signed-in tab to join the waiting list for the same interval. Cancel the first reservation to see promotion.
 
-The local runner seeds nine resources on an empty catalog and keeps PostgreSQL under .local/dev on loopback port 55438. Stop with Ctrl+C. Rebuild after client edits. Never commit .local or .env. The default local mode uses process-local request limits and keeps email queued. Compose enables Redis. See [deployment](docs/DEPLOYMENT.md) for SMTP and public hosting.
+The local runner seeds nine resources on an empty catalog and keeps PostgreSQL under .local/dev on loopback port 55438. Stop with Ctrl+C. Rebuild after client edits. Never commit .local or .env. The API reads the catalog and occupancy in one query. Request limits are per process. Only account verification and password resets use SMTP.
 
 ## Three dashboards in one browser
 

@@ -14,7 +14,6 @@ Object.assign(process.env, {
   PORT: "3051",
   APP_ORIGIN: origin,
   HOST: "127.0.0.1",
-  REDIS_URL: "",
   SEED: "true",
 });
 const { shutdown } = await import("../server/main.ts");
@@ -26,7 +25,7 @@ const list = [];
 let browser;
 try {
   await db.query(
-    "TRUNCATE resources,users,bookings,audit,mail,sessions,access_links RESTART IDENTITY",
+    "TRUNCATE resources,users,bookings,audit,sessions,access_links RESTART IDENTITY",
   );
   await setup(true);
   const password = randomBytes(20).toString("hex");

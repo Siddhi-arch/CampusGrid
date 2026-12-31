@@ -30,7 +30,7 @@ Attach [CampusGrid.mp4](media/CampusGrid.mp4). The silent walkthrough is 72 seco
 
 - Implemented resource reservations with role-based approvals, recurring classes, queue promotion and single-use QR attendance.
 - Enforced conflict prevention with PostgreSQL row locks and a GiST exclusion constraint. Verified exactly one successful reservation in a 32-request same-slot test.
-- Tested multi-account sessions, access revocation and email recovery with Playwright, PostgreSQL and a local SMTP capture server.
+- Built a transactional email outbox with bounded retries and tested rollback, competing senders and delivery through a local SMTP server.
 
 ## Short project description
 
@@ -44,7 +44,7 @@ CampusGrid coordinates resource bookings across students, faculty and administra
 
 **How does the queue work?** Cancellation locks the resource and scans waiting requests in insertion order. Each request that still fits is promoted. This can favor short requests, so measuring long-request starvation would be worthwhile.
 
-**What happens when email fails?** An outbox row commits with the booking. SMTP delivery happens later, with retries and a maximum attempt count. A crash after sending and before recording success can produce duplicate mail.
+**What happens if the audit insert fails?** PostgreSQL rolls back the booking too. The integration suite forces an audit failure to prove this.
 
 **How do you prevent QR replay?** Only the digest is stored. A conditional update checks the deadline, ownership rules and unused state, then marks attendance and clears the digest. Two scanners cannot both consume the same ticket.
 
